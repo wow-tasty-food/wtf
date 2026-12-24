@@ -141,7 +141,17 @@ npm run seed:menu
 
 ## Deploying
 
-Merging to `main` deploys automatically:
+> **One manual step first:** the two workflow files
+> (`.github/workflows/deploy-client-azure.yml` and
+> `.github/workflows/deploy-server-azure.yml`) could not be pushed by
+> the Muse GitHub App — it does not have the *workflows* permission,
+> and GitHub rejects workflow files from apps without it. Add them
+> once via the GitHub web UI (Add file → Create new file, paste the
+> contents), or grant the app the workflows permission in the
+> repository's GitHub App installation settings and push again.
+> Everything else in this change is already in the PR.
+
+Once the workflow files are on `main`, merging deploys automatically:
 
 - Changes under `client/**` → `deploy-client-azure.yml` builds the
   Next.js standalone bundle in CI and zip-deploys it to `wtf-client`.
