@@ -1,9 +1,13 @@
 
 import axios from "axios";
 
-const API_BASE_URL = `${
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"
-}/api`;
+// Default: relative /api on the client's own domain. Next.js rewrites
+// proxy it to Express (see next.config.ts), keeping the httpOnly login
+// cookie first-party. NEXT_PUBLIC_API_URL overrides this with direct
+// cross-origin calls — only for setups where that is intentional.
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL
+  ? `${process.env.NEXT_PUBLIC_API_URL.replace(/\/$/, "")}/api`
+  : "/api";
 
 const api = axios.create({
   baseURL: API_BASE_URL,
