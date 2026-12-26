@@ -312,7 +312,7 @@ export default function AddressMapPicker({ open, onClose, address = null, onSave
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search your area — Salt Lake, Jadavpur…"
-          className="min-w-0 flex-1 rounded-full border-2 border-ink/15 bg-paper px-4 py-2.5 outline-none focus:border-flame"
+          className="min-w-0 flex-1 rounded-full border-2 border-ink/15 bg-paper px-4 py-2.5 text-ink placeholder:text-ink/40 outline-none focus:border-flame"
           aria-label="Search area"
         />
         <Button type="submit" loading={searching}>Search</Button>

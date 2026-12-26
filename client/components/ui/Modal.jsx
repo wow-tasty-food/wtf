@@ -27,7 +27,7 @@ export default function Modal({ open, onClose, title, children, wide = false }) 
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`animate-pop relative w-full ${wide ? "sm:max-w-2xl" : "sm:max-w-md"} max-h-[92dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-paper shadow-2xl`}
+        className={`animate-pop relative w-full ${wide ? "sm:max-w-2xl" : "sm:max-w-md"} max-h-[92dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-paper text-ink shadow-2xl`}
       >
         <div className="sticky top-0 z-10 flex items-center justify-between gap-4 bg-paper/95 backdrop-blur px-5 py-4 border-b border-ink/10">
           <h2 className="font-display text-lg font-bold">{title}</h2>

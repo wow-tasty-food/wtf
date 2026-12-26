@@ -16,6 +16,8 @@
 :root {
   --background: #fff6ea;
   --foreground: #171310;
+  /* Light-only theme: stop browser forced-dark from inverting form controls */
+  color-scheme: light;
 }
 
 html {
