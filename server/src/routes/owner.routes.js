@@ -6,10 +6,12 @@ import {
   updateOrderStatus, markCashCollected, ownerSummary, listOwnerMenu,
   createMenuItem, setMenuAvailability, deleteMenuItem,
   listCustomOrders, createCustomOrder, updateCustomOrderStatus, listHistory, historyCalendar,
+  createExpense, expenseCalendar, listExpensesForDate,
 } from "../controllers/owner.controller.js";
 import {
   settingsSchema, orderStatusSchema, menuCreateSchema,
   availabilitySchema, customOrderCreateSchema, customOrderStatusSchema,
+  expenseCreateSchema,
 } from "../validators/owner.validator.js";
 
 // All owner APIs: logged in via regular OTP + email == OWNER_EMAIL.
@@ -30,6 +32,11 @@ router.get("/history", listHistory);
 router.get("/history/calendar", historyCalendar);
 router.post("/custom-orders", validate(customOrderCreateSchema), createCustomOrder);
 router.patch("/custom-orders/:id/status", validate(customOrderStatusSchema), updateCustomOrderStatus);
+
+// Expenses: add today's spending, calendar daily totals, one date's list.
+router.post("/expenses", validate(expenseCreateSchema), createExpense);
+router.get("/expenses/calendar", expenseCalendar);
+router.get("/expenses", listExpensesForDate);
 
 router.get("/menu", listOwnerMenu);
 router.post("/menu", validate(menuCreateSchema), createMenuItem);

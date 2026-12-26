@@ -28,6 +28,7 @@ const { calculateBill, deliveryFeeForDistance, getShopLocation, haversineKm } =
 const { default: Otp } = await import("../src/models/Otp.js");
 const { default: ShopSettings } = await import("../src/models/ShopSettings.js");
 const { default: CustomOrder } = await import("../src/models/CustomOrder.js");
+const { default: Expense } = await import("../src/models/Expense.js");
 const { buildOrderItems } = await import("../src/services/order.service.js");
 const { capturedMail } = await import("../src/services/mail.service.js");
 const { getJwtSecret } = await import("../src/config/env.js");
@@ -40,7 +41,12 @@ const menuDocs = menuData.map(
 for (const doc of menuDocs) await doc.validate();
 
 const query = (value) => ({
-  sort: () => query(value),
+  sort: (spec = {}) => {
+    if (!Array.isArray(value) || !spec.createdAt) return query(value);
+    const dir = spec.createdAt < 0 ? -1 : 1;
+    return query([...value].sort((a, b) =>
+      dir * (new Date(a.createdAt) - new Date(b.createdAt))));
+  },
   populate: () => query(value),
   skip: (n) => query(Array.isArray(value) ? value.slice(n) : value),
   limit: (n) => query(Array.isArray(value) ? value.slice(0, n) : value),
@@ -52,8 +58,11 @@ const matchValue = (actual, cond) => {
     if ("$ne" in cond) return String(actual) !== String(cond.$ne);
     if ("$in" in cond) return cond.$in.map(String).includes(String(actual));
     if ("$gte" in cond || "$lt" in cond) {
-      const t = new Date(actual).getTime();
-      return (!cond.$gte || t >= cond.$gte.getTime()) && (!cond.$lt || t < cond.$lt.getTime());
+      // Date ranges (createdAt) and string ranges (expense IST dates).
+      const norm = (v) => (v instanceof Date ? v.getTime() : v);
+      const a = norm(actual instanceof Date ? actual : actual);
+      const t = actual instanceof Date ? actual.getTime() : a;
+      return (!cond.$gte || t >= norm(cond.$gte)) && (!cond.$lt || t < norm(cond.$lt));
     }
   }
   return String(actual) === String(cond);
@@ -199,6 +208,19 @@ CustomOrder.findOneAndUpdate = async (filter, update) => {
 };
 CustomOrder.countDocuments = async (filter = {}) =>
   customOrders.filter((o) => matches(o, filter)).length;
+
+// Expense in-memory stub (same matcher as Order)
+const expenses = [];
+Expense.create = async (obj) => {
+  const doc = new Expense(obj);
+  doc.createdAt = doc.createdAt || new Date();
+  doc.updatedAt = doc.updatedAt || new Date();
+  await doc.validate();
+  expenses.push(doc);
+  return doc;
+};
+Expense.find = (filter = {}) =>
+  query(expenses.filter((e) => matches(e, filter)).map((e) => e.toObject()));
 
 // ShopSettings singleton stub
 let settingsDoc = null;
@@ -977,6 +999,80 @@ try {
     assert.ok(!freshOrderTabs.data.orders.some((o) => o.orderNumber === "WTF-HISTORY1"),
       JSON.stringify(freshOrderTabs.data.orders.map((o) => o.orderNumber)));
     assert.ok(histAfterReopen.data.entries.some((e) => e.orderNumber === "WTF-HISTORY1"));
+  });
+
+  // Expenses: owner-only item + rate + optional note, IST business
+  // date set server-side, calendar daily totals, one date's list.
+  const expCustTry = await call("POST", "/owner/expenses", {
+    token, body: { item: "5 kg chicken", rate: 900 },
+  });
+  const expAnonTry = await call("GET", "/owner/expenses/calendar");
+  const expCustCalTry = await call("GET", "/owner/expenses/calendar", { token });
+  const expCreated = await call("POST", "/owner/expenses", {
+    token: ownerToken, body: { item: " 5 kg chicken ", rate: 900, note: "morning market" },
+  });
+  check("expense: customer 403 / anon 401; owner creates with IST date, trimmed item", () => {
+    assert.equal(expCustTry.status, 403);
+    assert.equal(expAnonTry.status, 401);
+    assert.equal(expCustCalTry.status, 403);
+    assert.equal(expCreated.status, 201, JSON.stringify(expCreated.data));
+    assert.equal(expCreated.data.expense.item, "5 kg chicken");
+    assert.equal(expCreated.data.expense.rate, 900);
+    assert.equal(expCreated.data.expense.note, "morning market");
+    // Business date is today in Asia/Kolkata, whatever the server TZ is.
+    assert.equal(expCreated.data.expense.date, istKey);
+  });
+  const expBadBodies = [
+    { item: "", rate: 100 },
+    { item: "Eggs", rate: 0 },
+    { item: "Eggs", rate: -50 },
+    { item: "Eggs", rate: "100" },
+    { item: "Eggs", rate: 100001 },
+    { item: "Eggs", rate: 100, date: "2020-01-01" }, // date is server-set
+    { item: "Eggs", rate: 100, category: "Ingredients" },
+    { item: "Eggs", rate: 100, note: "x".repeat(301) },
+  ];
+  const expBadStatuses = [];
+  for (const body of expBadBodies) {
+    expBadStatuses.push((await call("POST", "/owner/expenses", { token: ownerToken, body })).status);
+  }
+  check("expense validation: empty item, bad rate, extra fields, long note all 400", () =>
+    assert.deepEqual(expBadStatuses, expBadBodies.map(() => 400), `statuses=${expBadStatuses}`));
+
+  // Seed past expenses directly (fixed month) for calendar/list checks.
+  for (const seed of [
+    { item: "5 kg chicken", rate: 900, note: "", date: "2020-01-15" },
+    { item: "Eggs", rate: 180, note: "2 trays", date: "2020-01-15" },
+    { item: "Packaging", rate: 250, note: "", date: "2020-01-16" },
+  ]) {
+    const doc = new Expense(seed);
+    doc.createdAt = new Date(`${seed.date}T10:00:00+05:30`);
+    doc.updatedAt = doc.createdAt;
+    await doc.validate();
+    expenses.push(doc);
+  }
+  const expCal = await call("GET", "/owner/expenses/calendar?month=2020-01", { token: ownerToken });
+  const expDay = await call("GET", "/owner/expenses?date=2020-01-15", { token: ownerToken });
+  const expEmptyDay = await call("GET", "/owner/expenses?date=2020-01-20", { token: ownerToken });
+  const expBadMonth = await call("GET", "/owner/expenses/calendar?month=2020-13", { token: ownerToken });
+  const expBadDate = await call("GET", "/owner/expenses?date=2020-02-31", { token: ownerToken });
+  const expTodayCal = await call("GET", `/owner/expenses/calendar?month=${istKey.slice(0, 7)}`,
+    { token: ownerToken });
+  check("expense calendar: daily totals + month total; date list; empty day; bad month/date 400", () => {
+    assert.equal(expCal.status, 200, JSON.stringify(expCal.data));
+    assert.deepEqual(expCal.data.days, [
+      { date: "2020-01-15", total: 1080, count: 2 },
+      { date: "2020-01-16", total: 250, count: 1 },
+    ]);
+    assert.equal(expCal.data.monthTotal, 1330);
+    assert.equal(expDay.data.total, 1080);
+    assert.deepEqual(expDay.data.expenses.map((e) => e.item), ["5 kg chicken", "Eggs"]);
+    assert.deepEqual(expEmptyDay.data.expenses, []);
+    assert.equal(expEmptyDay.data.total, 0);
+    assert.equal(expBadMonth.status, 400);
+    assert.equal(expBadDate.status, 400);
+    const today = expTodayCal.data.days.find((d) => d.date === istKey);
+    assert.ok(today && today.total >= 900, JSON.stringify(expTodayCal.data.days));
   });
 
   const spamStatuses = [];

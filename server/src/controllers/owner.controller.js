@@ -1,6 +1,7 @@
 import Order from "../models/Order.js";
 import MenuItem from "../models/MenuItem.js";
 import CustomOrder from "../models/CustomOrder.js";
+import Expense from "../models/Expense.js";
 import {
   MAX_ORDER_LINES, MAX_QTY_PER_LINE, MAX_TOTAL_UNITS, MAX_ORDER_SUBTOTAL,
 } from "../utils/orderLimits.js";
@@ -455,6 +456,69 @@ export const updateCustomOrderStatus = asyncHandler(async (req, res) => {
   res.json({ success: true, order: normalizeCustomOrder(order.toObject ? order.toObject() : order) });
 });
 
+
+// ---- Expenses: item + rate + optional note, calendar by IST day ----------
+// The owner only ever adds today's spending; the business date is set
+// here (Asia/Kolkata), never accepted from the client. The calendar
+// endpoint feeds daily totals; the list endpoint serves one clicked
+// date. No standalone history feed — by design (Amit, 2026-12-26).
+const roundMoney = (n) => Math.round(n * 100) / 100;
+const nextMonthKey = (month) => {
+  const [y, m] = month.split("-").map(Number);
+  const d = new Date(Date.UTC(y, m, 1)); // m is 1-based: this is next month
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+};
+
+export const createExpense = asyncHandler(async (req, res) => {
+  const expense = await Expense.create({
+    item: req.body.item,
+    rate: roundMoney(req.body.rate),
+    note: req.body.note || "",
+    date: istDateKey(new Date()),
+  });
+  res.status(201).json({ success: true, expense });
+});
+
+// Daily expense totals for one IST month ("YYYY-MM", default current).
+export const expenseCalendar = asyncHandler(async (req, res) => {
+  const month = String(req.query.month || istDateKey(new Date()).slice(0, 7));
+  const m = /^(\d{4})-(\d{2})$/.exec(month);
+  if (!m || +m[2] < 1 || +m[2] > 12) throw new ApiError(400, "month must be YYYY-MM");
+  // Business dates are stored as IST "YYYY-MM-DD" strings, so the month
+  // is a simple string range — no timezone maths at query time.
+  const expenses = await Expense.find({
+    date: { $gte: `${month}-01`, $lt: `${nextMonthKey(month)}-01` },
+  }).lean();
+  const days = {};
+  for (const e of expenses) {
+    const d = (days[e.date] ||= { date: e.date, total: 0, count: 0 });
+    d.total = roundMoney(d.total + (e.rate || 0));
+    d.count += 1;
+  }
+  const list = Object.values(days).sort((a, b) => a.date.localeCompare(b.date));
+  res.json({
+    success: true, month, days: list,
+    monthTotal: roundMoney(list.reduce((s, d) => s + d.total, 0)),
+  });
+});
+
+// One date's expenses (the calendar click), newest first.
+export const listExpensesForDate = asyncHandler(async (req, res) => {
+  const date = String(req.query.date || "");
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  const real = m && new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  if (!m || real.getUTCMonth() !== +m[2] - 1 || real.getUTCDate() !== +m[3]) {
+    throw new ApiError(400, "date must be YYYY-MM-DD");
+  }
+  const expenses = await Expense.find({ date })
+    .sort({ createdAt: -1 })
+    .limit(200)
+    .lean();
+  res.json({
+    success: true, date, expenses,
+    total: roundMoney(expenses.reduce((s, e) => s + (e.rate || 0), 0)),
+  });
+});
 
 // ---- Menu management -------------------------------------------------------
 const slugify = (s) =>

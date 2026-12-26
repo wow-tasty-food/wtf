@@ -4,12 +4,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 const SLIDES = [
   {
-    icon: "🧾",
-    title: "Expense tracking",
-    text: "Ingredients, packaging and delivery costs — know your real profit every day.",
-    gradient: "from-flame via-[#ff7a1a] to-amber-glow",
-  },
-  {
     icon: "👥",
     title: "Customers",
     text: "Your regulars, their order history and contact details in one place.",
