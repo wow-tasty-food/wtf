@@ -79,4 +79,10 @@ body {
 .leaflet-container {
   font-family: var(--font-sans);
   z-index: 0;
+  /* Leaflet ships no container background; without this the page
+     behind the modal shows through wherever tiles are pale/missing. */
+  background: #e9e2d0;
+}
+.leaflet-container .leaflet-tile {
+  opacity: 1;
 }

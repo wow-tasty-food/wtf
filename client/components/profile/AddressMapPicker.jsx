@@ -139,7 +139,8 @@ export default function AddressMapPicker({ open, onClose, address = null, onSave
       try {
         const L = (await import("leaflet")).default;
         if (cancelled || !mapEl.current || mapRef.current) return;
-        const map = L.map(mapEl.current, { zoomControl: true }).setView([pin.lat, pin.lng], 15);
+        const map = L.map(mapEl.current, { zoomControl: false }).setView([pin.lat, pin.lng], 15);
+        L.control.zoom({ position: "bottomleft" }).addTo(map);
         L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
           maxZoom: 19,
           attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
@@ -159,6 +160,9 @@ export default function AddressMapPicker({ open, onClose, address = null, onSave
         mapRef.current = map;
         setMapReady(true);
         setTimeout(() => map.invalidateSize(), 60);
+        // Modal pop animation scales the dialog; re-measure after it
+        // settles or Leaflet computes a wrong size and tiles misalign.
+        setTimeout(() => map.invalidateSize(), 380);
       } catch {
         setMapFailed(true);
       }
@@ -331,10 +335,10 @@ export default function AddressMapPicker({ open, onClose, address = null, onSave
       </div>
 
       {/* Map with centre pin */}
-      <div className="relative mt-3 overflow-hidden rounded-3xl border-2 border-ink/15">
-        <div ref={mapEl} className="h-64 w-full bg-orange-100 sm:h-72" aria-label="Map — move it so the pin sits on your location" />
-        <div className="pointer-events-none absolute inset-0 grid place-items-center" aria-hidden>
-          <span className="-translate-y-3 text-4xl drop-shadow-[0_6px_6px_rgba(0,0,0,0.35)]">📍</span>
+      <div className="relative isolate z-0 mt-3 overflow-hidden rounded-3xl border-2 border-ink/15" style={{ backgroundColor: "#e9e2d0" }}>
+        <div ref={mapEl} className="h-64 w-full sm:h-72" style={{ backgroundColor: "#e9e2d0" }} aria-label="Map — move it so the pin sits on your location" />
+        <div className="pointer-events-none absolute inset-0 z-[600] grid place-items-center" aria-hidden>
+          <span className="-translate-y-4 text-5xl drop-shadow-[0_6px_6px_rgba(0,0,0,0.45)]">📍</span>
         </div>
         <button
           type="button"
