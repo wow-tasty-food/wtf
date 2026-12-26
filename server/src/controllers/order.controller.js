@@ -7,6 +7,7 @@ import { calculateBill, haversineKm } from "../utils/pricing.js";
 import { getShopSettings } from "../services/shopSettings.service.js";
 import { MAX_DELIVERY_RADIUS_KM } from "../utils/orderLimits.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
+import { notifyOwnerNewOrder } from "../services/push.service.js";
 
 const ONGOING = ["pending", "accepted", "preparing", "out_for_delivery"];
 
@@ -77,6 +78,10 @@ export const createOrder = asyncHandler(async (req, res) => {
     status: "pending",
     statusHistory: [{ status: "pending", actor: "customer" }],
   });
+
+  // Lock-screen alert to the owner's phone. Fire-and-forget: a push
+  // failure must never fail or delay the customer's order.
+  void notifyOwnerNewOrder(order);
 
   res.status(201).json({ success: true, order });
 });

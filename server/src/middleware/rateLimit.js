@@ -52,3 +52,14 @@ export const orderIpLimiter = rateLimit({
     message: "Too many orders in a short time. Please wait a bit or call the shop.",
   },
 });
+
+// Owner test-notification button: enough to verify a phone, not a spam toy.
+export const pushTestLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  validate,
+  keyGenerator: (req) => `push-test:${req.customer?.email || ipKeyGenerator(req.ip)}`,
+  message: json429,
+});
