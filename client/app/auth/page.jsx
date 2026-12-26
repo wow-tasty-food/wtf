@@ -127,8 +127,8 @@ export default function AuthPage() {
                 {mode === "signup" && (
                   <>
                     <div className="grid grid-cols-2 gap-3">
-                      <Input label="First name" name="firstName" placeholder="Amit" value={form.firstName} onChange={handleChange} required />
-                      <Input label="Last name" name="lastName" placeholder="Kumar" value={form.lastName} onChange={handleChange} required />
+                      <Input label="First name" name="firstName" placeholder="..." value={form.firstName} onChange={handleChange} required />
+                      <Input label="Last name" name="lastName" placeholder="..." value={form.lastName} onChange={handleChange} required />
                     </div>
                     <Input
                       label="WhatsApp number"
