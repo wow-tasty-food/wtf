@@ -87,6 +87,16 @@ export default function AuthPage() {
 
           <div className="mt-5 space-y-3">
             <ErrorText>{error}</ErrorText>
+            {error.includes("No account found") && mode === "login" && (
+              <button type="button" onClick={() => { setMode("signup"); setError(""); }} className="w-full rounded-xl bg-flame/10 px-4 py-2.5 text-sm font-bold text-flame hover:bg-flame/15">
+                Create an account with this email →
+              </button>
+            )}
+            {error.includes("already registered") && mode === "signup" && (
+              <button type="button" onClick={() => { setMode("login"); setError(""); }} className="w-full rounded-xl bg-flame/10 px-4 py-2.5 text-sm font-bold text-flame hover:bg-flame/15">
+                Sign in with this email →
+              </button>
+            )}
             {message && (
               <p className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm font-medium text-green-800">
                 {message}

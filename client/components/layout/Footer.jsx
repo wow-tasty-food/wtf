@@ -1,10 +1,12 @@
 "use client";
 
 import { useAuth } from "@/context/AuthContext";
+import { useShopHours } from "@/lib/useOpenNow";
 import Link from "next/link";
 
 export default function Footer() {
   const { customer } = useAuth();
+  const { rangeLabel } = useShopHours();
   const isOwner = !!customer?.isOwner;
   return (
     <footer className="mt-16 bg-ink text-cream">
@@ -37,7 +39,7 @@ export default function Footer() {
         </nav>
         <div className="text-cream/75">
           <p className="font-display font-bold text-cream">Open hours</p>
-          <p className="mt-2">Every day · 11 AM – 10 PM</p>
+          <p className="mt-2">Every day · {rangeLabel}</p>
           <p className="mt-1">Free delivery within 1.5 km · ₹16/km beyond · Cash on delivery</p>
         </div>
       </div>

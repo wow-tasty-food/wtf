@@ -299,7 +299,7 @@ try {
   check("Google auth fails closed when unconfigured (503)", () =>
     assert.equal(googleOff.status, 503));
 
-  console.log("Auth security (signup pending profile, enumeration)");
+  console.log("Auth (signup pending profile, clear errors)");
   const victimSignup = await call("POST", "/auth/customer/signup", {
     body: {
       email: "victim@example.com", firstName: "Victim", lastName: "Real",
@@ -318,11 +318,11 @@ try {
       whatsappNumber: "+919876543210", ageVerified: true,
     },
   });
-  check("signup responses are generic (no enumeration)", () => {
+  check("signup: new email 200, already-registered email 409 clear error", () => {
     assert.equal(victimSignup.status, 200);
     assert.equal(attackerSignup.status, 200);
-    assert.equal(verifiedSignup.status, 200);
-    assert.equal(victimSignup.data.message, verifiedSignup.data.message);
+    assert.equal(verifiedSignup.status, 409);
+    assert.match(verifiedSignup.data.message, /already registered.*sign in/i);
   });
   const victimOtp = lastOtpFor("victim@example.com", "signup");
   const victimVerify = await call("POST", "/auth/customer/verify-otp", {
@@ -343,11 +343,12 @@ try {
   const loginKnownAgain = await call("POST", "/auth/customer/login", {
     body: { email: "amit@example.com" },
   });
-  check("login responses generic incl. OTP cooldown (no enumeration)", () => {
-    assert.equal(loginUnknown.status, 200);
+  check("login: unknown email 404 clear error, known email 200, cooldown message", () => {
+    assert.equal(loginUnknown.status, 404);
+    assert.match(loginUnknown.data.message, /No account found.*sign up first/i);
     assert.equal(loginKnown.status, 200);
     assert.equal(loginKnownAgain.status, 200);
-    assert.equal(loginUnknown.data.message, loginKnownAgain.data.message);
+    assert.match(loginKnownAgain.data.message, /already sent|wait/i);
   });
 
   const menu = await call("GET", "/menu");

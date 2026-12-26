@@ -11,34 +11,41 @@ import { ApiError } from "../utils/ApiError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { isOwnerEmail, serializeCustomer } from "../utils/owner.js";
 
-// Generic responses: signup/login never reveal whether an account exists.
-const GENERIC_OTP_MESSAGE =
-  "If this email can be used, a 6-digit OTP has been sent to it.";
+// Clear UX errors (Amit, 2026-12-26): small-shop customers were
+// confused by generic anti-enumeration responses — unregistered
+// sign-in silently sent no OTP. Rate limiting still applies.
+const OTP_SENT_MESSAGE = "A 6-digit OTP has been sent to your email.";
 
 export const signup = asyncHandler(async (req, res) => {
   const { email, firstName, lastName, whatsappNumber, ageVerified } = req.body;
 
   const existing = await Customer.findOne({ email });
+  if (existing?.emailVerified) {
+    throw new ApiError(409, "This email is already registered. Please sign in instead.");
+  }
+  let issued;
   if (!existing?.emailVerified) {
     // Profile is stored as *pending* on the OTP record and applied only
     // after OTP proof. The first pending profile wins until it expires,
     // so a second signup cannot overwrite it (pre-hijack).
-    await issueOtp(email, "signup", {
+    issued = await issueOtp(email, "signup", {
       pendingProfile: { firstName, lastName, whatsappNumber, ageVerified },
       preservePending: true,
     });
   }
-  res.json({ success: true, message: GENERIC_OTP_MESSAGE });
+  res.json({ success: true, message: issued?.cooldown ? "OTP already sent — please wait a minute before requesting another." : OTP_SENT_MESSAGE });
 });
 
 export const login = asyncHandler(async (req, res) => {
   const { email } = req.body;
   const customer = await Customer.findOne({ email, emailVerified: true });
   // The owner (OWNER_EMAIL in .env) logs in through this same flow and
-  // may not have a customer record yet — still send the OTP. Response
-  // stays generic either way, so this reveals nothing.
-  if (customer || isOwnerEmail(email)) await issueOtp(email, "login"); // cooldown swallowed
-  res.json({ success: true, message: GENERIC_OTP_MESSAGE });
+  // may not have a customer record yet — still send the OTP.
+  if (!customer && !isOwnerEmail(email)) {
+    throw new ApiError(404, "No account found with this email. Please sign up first.");
+  }
+  const issued = await issueOtp(email, "login");
+  res.json({ success: true, message: issued?.cooldown ? "OTP already sent — please wait a minute before requesting another." : OTP_SENT_MESSAGE });
 });
 
 export const verifyOtp = asyncHandler(async (req, res) => {

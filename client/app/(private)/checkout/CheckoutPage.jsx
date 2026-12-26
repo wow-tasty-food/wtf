@@ -12,7 +12,7 @@ import {
   formatKm,
   haversineKm,
 } from "@/lib/format";
-import { useOpenNow } from "@/lib/useOpenNow";
+import { useShopHours } from "@/lib/useOpenNow";
 import AddressCard from "@/components/profile/AddressCard";
 import AddressMapPicker from "@/components/profile/AddressMapPicker";
 import CartItemRow from "@/components/cart/CartItemRow";
@@ -33,7 +33,7 @@ export default function CheckoutPage() {
   const [error, setError] = useState("");
   const [placed, setPlaced] = useState(null);
   const [shopConfig, setShopConfig] = useState(null);
-  const open = useOpenNow();
+  const { open, openLabel, rangeLabel } = useShopHours();
 
   // Shop location + delivery rates for the fee preview (server recalculates).
   useEffect(() => {
@@ -97,7 +97,7 @@ export default function CheckoutPage() {
 
   const placeOrder = async () => {
     setError("");
-    if (!open) return setError("We're closed right now — ordering runs 11 AM to 10 PM.");
+    if (!open) return setError(`We're closed right now — ordering runs ${rangeLabel}.`);
     if (items.length === 0) return setError("Your cart is empty.");
     if (!effectiveAddressId) return setError("Pick a delivery address first — or add one on the map.");
     if (distanceKm == null)
@@ -130,7 +130,7 @@ export default function CheckoutPage() {
 
       {!open && (
         <p role="status" className="mt-5 rounded-2xl bg-ink px-4 py-3 text-center font-semibold text-cream">
-          🌙 We&apos;re closed right now — ordering opens 11 AM to 10 PM.
+          🌙 We&apos;re closed right now — ordering runs {rangeLabel}.
         </p>
       )}
       {!customer.profileComplete && (
@@ -258,7 +258,7 @@ export default function CheckoutPage() {
               disabled={!open}
               className="mt-4 w-full py-4 text-lg"
             >
-              {open ? `Place order · ${formatINR(total)}` : "Closed · opens 11 AM"}
+              {open ? `Place order · ${formatINR(total)}` : `Closed · opens ${openLabel}`}
             </Button>
             <p className="mt-3 text-center text-sm text-ink/55">
               Cancel free until the restaurant accepts your order.

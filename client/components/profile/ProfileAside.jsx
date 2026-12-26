@@ -9,7 +9,7 @@ import { orderAPI, profileAPI } from "@/lib/axios";
 import { formatDateTime, formatINR, statusLabel } from "@/lib/format";
 import AddressCard from "./AddressCard";
 import AddressMapPicker from "./AddressMapPicker";
-import { useOpenNow } from "@/lib/useOpenNow";
+import { useShopHours } from "@/lib/useOpenNow";
 import Button from "@/components/ui/Button";
 import ErrorText from "@/components/ui/ErrorText";
 
@@ -25,7 +25,7 @@ export default function ProfileAside({ onNavigate }) {
   const [orders, setOrders] = useState([]);
   const [error, setError] = useState("");
   const [picker, setPicker] = useState({ open: false, address: null });
-  const openNow = useOpenNow();
+  const { open: openNow, openLabel, closeLabel } = useShopHours();
 
   useEffect(() => {
     if (!customer || customer.isOwner) return; // owner mode: no customer orders
@@ -66,7 +66,7 @@ export default function ProfileAside({ onNavigate }) {
               <p className="truncate text-sm text-cream/65">{customer.email}</p>
               <p className="mt-0.5 text-xs font-bold uppercase tracking-wide text-amber-glow">Restaurant owner</p>
               <p className={`mt-1 text-xs font-bold ${openNow ? "text-leaf" : "text-red-400"}`}>
-                WTF — Wow Tasty Food · {openNow ? "● Open · till 10 PM" : "○ Closed · opens 11 AM"}
+                WTF — Wow Tasty Food · {openNow ? `● Open · till ${closeLabel}` : `○ Closed · opens ${openLabel}`}
               </p>
             </div>
           </div>

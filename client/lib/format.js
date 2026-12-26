@@ -48,6 +48,14 @@ export const formatKm = (km) =>
   km == null ? "" : `${km < 10 ? km.toFixed(1) : Math.round(km)} km`;
 
 export const OPEN_HOUR = 11;
+
+/** 17 -> "5 PM", 11 -> "11 AM", 24 -> "12 AM" */
+export const formatHour = (h) => {
+  const hour = ((h % 24) + 24) % 24;
+  const suffix = hour < 12 ? "AM" : "PM";
+  const display = hour % 12 === 0 ? 12 : hour % 12;
+  return `${display} ${suffix}`;
+};
 export const CLOSE_HOUR = 22;
 
 /**

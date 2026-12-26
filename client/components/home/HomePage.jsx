@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import MenuSection from "@/components/menu/MenuSection";
-import { useOpenNow } from "@/lib/useOpenNow";
+import { useShopHours } from "@/lib/useOpenNow";
 
 const MARQUEE = [
   "Everything ₹100 or less",
@@ -11,11 +11,11 @@ const MARQUEE = [
   "Steam momo ₹50",
   "Chicken roll ₹60",
   "Cold coffee ₹50",
-  "Open 11 AM – 10 PM",
+  "__HOURS__",
 ];
 
 export default function HomePage() {
-  const open = useOpenNow();
+  const { open, openLabel, closeLabel, rangeLabel } = useShopHours();
 
   return (
     <>
@@ -24,7 +24,7 @@ export default function HomePage() {
         <div className="animate-marquee flex w-max gap-8 pr-8 font-display text-sm font-bold uppercase tracking-wide">
           {[...MARQUEE, ...MARQUEE].map((text, i) => (
             <span key={i} className="flex items-center gap-8">
-              {text} <span className="text-amber-glow">✦</span>
+              {text === "__HOURS__" ? `Open ${rangeLabel}` : text} <span className="text-amber-glow">✦</span>
             </span>
           ))}
         </div>
@@ -44,7 +44,7 @@ export default function HomePage() {
           <div>
             <p className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/5 px-3.5 py-1.5 text-sm font-bold">
               <span className={`h-2 w-2 rounded-full ${open ? "bg-leaf" : "bg-red-500"}`} />
-              {open ? "Open now · ordering till 10 PM" : "Closed · opens 11 AM"}
+              {open ? `Open now · ordering till ${closeLabel}` : `Closed · opens ${openLabel}`}
             </p>
             <h1 className="mt-5 font-display text-5xl font-extrabold leading-[0.95] tracking-tight sm:text-7xl">
               Big flavour.
