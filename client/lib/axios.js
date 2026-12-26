@@ -131,6 +131,15 @@ export const ownerAPI = {
   getHistoryCalendar: (month) =>
     api.get("/owner/history/calendar", { params: { month } }),
 
+  // Expenses: item + rate + optional note. Date is set server-side
+  // (today, IST); calendar gives daily totals, list is one clicked date.
+  createExpense: (data) => api.post("/owner/expenses", data),
+
+  getExpenseCalendar: (month) =>
+    api.get("/owner/expenses/calendar", { params: { month } }),
+
+  getExpenses: (date) => api.get("/owner/expenses", { params: { date } }),
+
   createCustomOrder: (data) => api.post("/owner/custom-orders", data),
 
   // status: "pending" | "served" | "cash_collected" (undo allowed)

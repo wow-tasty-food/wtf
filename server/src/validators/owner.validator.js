@@ -63,3 +63,12 @@ export const customOrderStatusSchema = z.object({
   // cash_collected (and still enforces one-step transitions).
   status: z.enum(["pending", "served", "cash_collected", "completed"]),
 });
+
+// Expenses: item + rate + optional note, nothing else. Strict so a
+// client-sent date/category/quantity is rejected, not silently stored
+// — the business date is always today (IST), set by the server.
+export const expenseCreateSchema = z.strictObject({
+  item: z.string().trim().min(1).max(80),
+  rate: z.number().min(0.01).max(100000),
+  note: z.string().trim().max(300).optional(),
+});
