@@ -47,9 +47,11 @@ export default function AddressMapPicker({ open, onClose, address = null, onSave
   const [shop, setShop] = useState(FALLBACK_SHOP);
   const [rates, setRates] = useState({});
   const manualRef = useRef(false); // user chose a spot: late GPS must not override
-  const programmaticRef = useRef(false);
+  const interactedRef = useRef(false); // pin was placed (drag/search/GPS): reverse-geocode allowed
   const reverseTimer = useRef(null);
+  const reverseRef = useRef(null);
   const autoLine1Ref = useRef("");
+  const [autofillFailed, setAutofillFailed] = useState(false);
 
   // Initialise form + pin when opened (adjust state during render,
   // per React docs, instead of an effect).
@@ -61,6 +63,7 @@ export default function AddressMapPicker({ open, onClose, address = null, onSave
       setError("");
       setQuery("");
       setAccuracy(null);
+      setAutofillFailed(false);
       if (address) {
         setForm({
           label: address.label || "Home",
@@ -80,18 +83,30 @@ export default function AddressMapPicker({ open, onClose, address = null, onSave
 
   const scheduleReverse = (point) => {
     clearTimeout(reverseTimer.current);
-    reverseTimer.current = setTimeout(() => reverseGeocode(point), 800);
+    reverseTimer.current = setTimeout(() => reverseRef.current(point), 800);
   };
 
-  const reverseGeocode = async ({ lat, lng }) => {
+  const reverseGeocode = async ({ lat, lng }, retry = true) => {
     try {
       const res = await fetch(
-        `https://nominatim.openstreetmap.org/reverse?format=json&zoom=18&addressdetails=1&lat=${lat}&lon=${lng}`
+        `https://nominatim.openstreetmap.org/reverse?format=json&zoom=18&addressdetails=1&accept-language=en&lat=${lat}&lon=${lng}`
       );
+      if (!res.ok) throw new Error(`nominatim ${res.status}`);
       const data = await res.json();
       const a = data?.address || {};
-      const area = a.suburb || a.neighbourhood || a.city_district || a.town || a.city || "";
-      const line1 = [a.road, area, a.city || a.town].filter(Boolean).join(", ");
+      // Rural spots (e.g. Satkhira) often have no suburb/town/city in OSM —
+      // fall back through village/county/district/state so the form still fills.
+      const area =
+        a.suburb || a.neighbourhood || a.city_district || a.town || a.city ||
+        a.village || a.hamlet || a.county || a.state_district || a.state || "";
+      const locality = a.city || a.town || a.village || a.county || a.state_district || "";
+      let line1 = [a.road, area, locality !== area ? locality : ""].filter(Boolean).join(", ");
+      if (!line1 && data?.display_name) {
+        // Last resort: cleaned display_name (drop postcode/country tail parts).
+        const parts = data.display_name.split(",").map((p) => p.trim()).filter(Boolean);
+        const cleaned = parts.filter((p) => p !== a.postcode && p !== a.country);
+        line1 = cleaned.slice(0, 3).join(", ");
+      }
       setForm((f) => ({
         ...f,
         area: area || f.area,
@@ -99,8 +114,21 @@ export default function AddressMapPicker({ open, onClose, address = null, onSave
         line1: !f.line1 || f.line1 === autoLine1Ref.current ? line1 || f.line1 : f.line1,
       }));
       if (line1) autoLine1Ref.current = line1;
-    } catch { /* autofill is best-effort; manual entry still works */ }
+      setAutofillFailed(!area && !line1);
+    } catch {
+      // Nominatim rate-limits (429) on rapid drags — retry once, then tell
+      // the user instead of silently leaving the form blank.
+      if (retry) {
+        clearTimeout(reverseTimer.current);
+        reverseTimer.current = setTimeout(() => reverseRef.current({ lat, lng }, false), 1500);
+      } else {
+        setAutofillFailed(true);
+      }
+    }
   };
+  // Map handlers are bound once at creation; always call the latest
+  // reverseGeocode through a ref so no stale closure can bite.
+  useEffect(() => { reverseRef.current = reverseGeocode; });
 
 
   // Build the Leaflet map (dynamic import: Leaflet needs window).
@@ -118,13 +146,15 @@ export default function AddressMapPicker({ open, onClose, address = null, onSave
         })
           .on("tileerror", () => setMapFailed(true))
           .addTo(map);
-        map.on("dragstart", () => { manualRef.current = true; setLocating(false); });
+        map.on("dragstart", () => { manualRef.current = true; interactedRef.current = true; setLocating(false); });
         map.on("moveend", () => {
           const c = map.getCenter();
           const next = { lat: Number(c.lat.toFixed(6)), lng: Number(c.lng.toFixed(6)) };
           setPin(next);
-          if (!programmaticRef.current) scheduleReverse(next);
-          programmaticRef.current = false;
+          // Always autofill once the pin has been placed. The old
+          // programmatic-move flag could stay set when an animated setView
+          // fired no moveend, silently swallowing the next real drag.
+          if (interactedRef.current) scheduleReverse(next);
         });
         mapRef.current = map;
         setMapReady(true);
@@ -146,16 +176,23 @@ export default function AddressMapPicker({ open, onClose, address = null, onSave
 
   const movePin = (lat, lng, areaName, pincode, manual = true) => {
     if (manual) { manualRef.current = true; setLocating(false); }
+    interactedRef.current = true;
     setPin({ lat, lng });
-    programmaticRef.current = true;
     mapRef.current?.setView([lat, lng], 16, { animate: true });
-    if (!areaName) scheduleReverse({ lat, lng });
-    setForm((f) => ({
-      ...f,
-      area: areaName || f.area,
-      pincode: pincode || f.pincode,
-      line1: f.line1 || (areaName ? `${areaName}, Kolkata` : f.line1),
-    }));
+    // Always reverse-geocode (even for locality chips) so road/PIN refine;
+    // chip line1 is marked auto-filled so the result may overwrite it.
+    scheduleReverse({ lat, lng });
+    setForm((f) => {
+      const chipLine1 = areaName ? `${areaName}, Kolkata` : "";
+      const useChip = chipLine1 && (!f.line1 || f.line1 === autoLine1Ref.current);
+      if (useChip) autoLine1Ref.current = chipLine1;
+      return {
+        ...f,
+        area: areaName || f.area,
+        pincode: pincode || f.pincode,
+        line1: useChip ? chipLine1 : f.line1,
+      };
+    });
   };
 
   const locateMe = () => {
@@ -186,6 +223,7 @@ export default function AddressMapPicker({ open, onClose, address = null, onSave
   useEffect(() => {
     if (!open) return;
     autoLine1Ref.current = address?.line1 || "";
+    interactedRef.current = Boolean(address);
     if (address) { manualRef.current = true; return; }
     manualRef.current = false;
     const t = setTimeout(locateMe, 0);
@@ -334,6 +372,11 @@ export default function AddressMapPicker({ open, onClose, address = null, onSave
           <> · {formatKm(distanceKm)} from shop · {feePreview === 0 ? "Free delivery 🎉" : `Delivery ${formatINR(feePreview)}`}</>
         )}
       </p>
+      {autofillFailed && (
+        <p className="mt-1 text-center text-sm font-medium text-amber-700">
+          Could not auto-fill the address for this spot — please type it below.
+        </p>
+      )}
 
       {/* Address form */}
       <form onSubmit={save} className="mt-4 space-y-4">
