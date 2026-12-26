@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ownerAPI } from "@/lib/axios";
-import { formatINR } from "@/lib/format";
+import { formatINR, formatHour } from "@/lib/format";
 import OwnerShell from "@/components/owner/OwnerShell";
 import OwnerOrderCard from "@/components/owner/OwnerOrderCard";
 import UpcomingFeaturesCarousel from "@/components/owner/UpcomingFeaturesCarousel";
@@ -103,7 +103,7 @@ export default function OwnerDashboard() {
                   {settings.isOpen ? "🟢 Shop is open" : "🔴 Shop is closed"}
                 </p>
                 <p className="text-sm text-cream/65">
-                  {settings.shopName || "WTF"} · hours {settings.openHour}:00–{settings.closeHour}:00
+                  {settings.shopName || "WTF"} · hours {formatHour(settings.openHour ?? 11)}–{formatHour(settings.closeHour ?? 22)}
                 </p>
               </div>
               <Button

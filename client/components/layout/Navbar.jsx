@@ -5,7 +5,7 @@ import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { useCart } from "@/context/CartContext";
-import { useOpenNow } from "@/lib/useOpenNow";
+import { useShopHours } from "@/lib/useOpenNow";
 import { useMounted } from "@/lib/useMounted";
 import ProfileAside from "@/components/profile/ProfileAside";
 import AddressMapPicker from "@/components/profile/AddressMapPicker";
@@ -16,7 +16,7 @@ export default function Navbar() {
   const { totalItems, openCart } = useCart();
   const [asideOpen, setAsideOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const openNow = useOpenNow();
+  const { open: openNow, openLabel, closeLabel } = useShopHours();
   // Navbar hydrates inside a Suspense boundary, possibly after the auth/cart
   // providers resolved — gate client-only state so the hydration render
   // matches the server HTML (no customer, empty cart, open snapshot).
@@ -70,7 +70,7 @@ export default function Navbar() {
             <span className="leading-tight">
               <span className="block font-display text-lg font-extrabold">Wow Tasty Food</span>
               <span className={`block text-xs font-bold ${open ? "text-leaf" : "text-red-600"}`}>
-                {open ? "● Open · till 10 PM" : "○ Closed · opens 11 AM"}
+                {open ? `● Open · till ${closeLabel}` : `○ Closed · opens ${openLabel}`}
               </span>
             </span>
           </Link>

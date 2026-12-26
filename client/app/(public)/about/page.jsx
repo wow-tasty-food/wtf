@@ -1,3 +1,5 @@
+import ShopHoursText from "@/components/layout/ShopHoursText";
+
 export default function AboutPage() {
   return (
     <div className="mx-auto max-w-3xl px-4 py-14">
@@ -14,12 +16,12 @@ export default function AboutPage() {
         {[
           ["🥟", "Made fresh", "Steamed, fried and wok-tossed to order."],
           ["💸", "Honest prices", "19 items, all ₹100 or less. Free delivery within 1.5 km, cash on delivery."],
-          ["🕚", "Open daily", "11 AM to 10 PM, every single day."],
+          ["🕚", "Open daily", null],
         ].map(([emoji, title, text]) => (
           <div key={title} className="rounded-3xl border border-ink/10 bg-paper p-5">
             <p className="text-4xl" aria-hidden>{emoji}</p>
             <h2 className="mt-3 font-display text-lg font-bold">{title}</h2>
-            <p className="mt-1 text-ink/65">{text}</p>
+            <p className="mt-1 text-ink/65">{text ?? <><ShopHoursText />, every single day.</>}</p>
           </div>
         ))}
       </div>

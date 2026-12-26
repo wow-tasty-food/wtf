@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { menuAPI } from "@/lib/axios";
 import { categoryMeta } from "@/lib/format";
-import { useOpenNow } from "@/lib/useOpenNow";
+import { useShopHours } from "@/lib/useOpenNow";
 import MenuCategory from "./MenuCategory";
 import Spinner from "@/components/ui/Spinner";
 import ErrorText from "@/components/ui/ErrorText";
@@ -22,7 +22,7 @@ export default function MenuSection() {
   const [selected, setSelected] = useState(ALL);
   const [query, setQuery] = useState("");
   const [vegOnly, setVegOnly] = useState(false);
-  const open = useOpenNow();
+  const { open, rangeLabel } = useShopHours();
   const railRef = useRef(null);
 
   const load = async () => {
@@ -107,7 +107,7 @@ export default function MenuSection() {
     <div>
       {!open && (
         <p role="status" className="mb-4 rounded-2xl bg-ink px-4 py-3 text-center font-semibold text-cream">
-          🌙 We&apos;re closed right now — ordering opens 11 AM to 10 PM. Browse the menu meanwhile!
+          🌙 We&apos;re closed right now — ordering runs {rangeLabel}. Browse the menu meanwhile!
         </p>
       )}
 

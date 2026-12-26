@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { isOpenNow } from "./format";
+import { isOpenNow, formatHour, OPEN_HOUR, CLOSE_HOUR } from "./format";
 import { configAPI } from "./axios";
 
 // Owner settings (manual Open/Closed toggle + hours) come from
@@ -50,4 +50,33 @@ export function useOpenNow() {
     () => isOpenNow(new Date(), shop),
     () => true
   );
+}
+
+let cachedHours = null;
+let cachedKey = "";
+function hoursSnapshot() {
+  const openHour = Number.isInteger(shop?.openHour) ? shop.openHour : OPEN_HOUR;
+  const closeHour = Number.isInteger(shop?.closeHour) ? shop.closeHour : CLOSE_HOUR;
+  const open = isOpenNow(new Date(), shop);
+  const key = `${openHour}|${closeHour}|${open}`;
+  if (key !== cachedKey) {
+    cachedKey = key;
+    cachedHours = {
+      open, openHour, closeHour,
+      openLabel: formatHour(openHour),
+      closeLabel: formatHour(closeHour),
+      rangeLabel: `${formatHour(openHour)} – ${formatHour(closeHour)}`,
+    };
+  }
+  return cachedHours;
+}
+const serverHours = {
+  open: true, openHour: OPEN_HOUR, closeHour: CLOSE_HOUR,
+  openLabel: formatHour(OPEN_HOUR), closeLabel: formatHour(CLOSE_HOUR),
+  rangeLabel: `${formatHour(OPEN_HOUR)} – ${formatHour(CLOSE_HOUR)}`,
+};
+
+/** Live shop hours from settings: { open, openHour, closeHour, openLabel, closeLabel, rangeLabel } */
+export function useShopHours() {
+  return useSyncExternalStore(subscribe, hoursSnapshot, () => serverHours);
 }
