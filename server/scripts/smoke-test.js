@@ -32,6 +32,10 @@ const { default: Expense } = await import("../src/models/Expense.js");
 const { buildOrderItems } = await import("../src/services/order.service.js");
 const { capturedMail } = await import("../src/services/mail.service.js");
 const { getJwtSecret } = await import("../src/config/env.js");
+const { default: PushSubscription } = await import("../src/models/PushSubscription.js");
+const { setPushSenderForTests, notifyOwnerNewOrder, buildNewOrderPayload } =
+  await import("../src/services/push.service.js");
+const { generateVAPIDKeys } = await import("web-push");
 
 // ---- In-memory stubs -------------------------------------------------------
 const slugify = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
@@ -221,6 +225,26 @@ Expense.create = async (obj) => {
 };
 Expense.find = (filter = {}) =>
   query(expenses.filter((e) => matches(e, filter)).map((e) => e.toObject()));
+
+// PushSubscription in-memory stub
+const pushSubs = [];
+PushSubscription.find = () => query(pushSubs.map((d) => d.toObject()));
+PushSubscription.findOneAndUpdate = async (filter, update) => {
+  let doc = pushSubs.find((d) => d.endpoint === filter.endpoint);
+  if (!doc) {
+    doc = new PushSubscription(update.$set);
+    pushSubs.push(doc);
+  } else {
+    Object.assign(doc, update.$set);
+  }
+  await doc.validate();
+  return doc;
+};
+PushSubscription.deleteOne = async ({ endpoint }) => {
+  const i = pushSubs.findIndex((d) => d.endpoint === endpoint);
+  if (i >= 0) pushSubs.splice(i, 1);
+  return { deletedCount: i >= 0 ? 1 : 0 };
+};
 
 // ShopSettings singleton stub
 let settingsDoc = null;
@@ -1171,6 +1195,112 @@ try {
     assert.equal(revMaxRange.status, 200, JSON.stringify(revMaxRange.data).slice(0, 200));
     assert.equal(revMaxRange.data.days.length, 366);
   });
+
+
+  // Web Push: owner-only subscriptions, VAPID from env, mock sender.
+  console.log("Owner Web Push (lock-screen order alerts)");
+  const pushKeys = { p256dh: "A".repeat(87), auth: "B".repeat(22) };
+  const fcmEndpoint = "https://fcm.googleapis.com/fcm/send/test-endpoint-1";
+  // No VAPID env yet: config says so, subscribe/test refuse cleanly.
+  delete process.env.VAPID_PUBLIC_KEY;
+  delete process.env.VAPID_PRIVATE_KEY;
+  delete process.env.VAPID_SUBJECT;
+  const pushCfgOff = await call("GET", "/owner/push/config", { token: ownerToken });
+  const pushSubOff = await call("POST", "/owner/push/subscribe", {
+    token: ownerToken, body: { endpoint: fcmEndpoint, keys: pushKeys },
+  });
+  check("push unconfigured: config false, subscribe 503, orders unaffected", () => {
+    assert.equal(pushCfgOff.status, 200);
+    assert.equal(pushCfgOff.data.configured, false);
+    assert.equal(pushCfgOff.data.publicKey, null);
+    assert.equal(pushSubOff.status, 503);
+  });
+  // Test-only VAPID keys generated at runtime — never committed.
+  const vapid = generateVAPIDKeys();
+  process.env.VAPID_PUBLIC_KEY = vapid.publicKey;
+  process.env.VAPID_PRIVATE_KEY = vapid.privateKey;
+  process.env.VAPID_SUBJECT = "mailto:owner@example.com";
+  const pushCfgOn = await call("GET", "/owner/push/config", { token: ownerToken });
+  const pushCustTry = await call("GET", "/owner/push/config", { token });
+  const pushAnonTry = await call("POST", "/owner/push/test");
+  check("push config: public key to owner only; customer 403, anon 401", () => {
+    assert.equal(pushCfgOn.data.configured, true);
+    assert.equal(pushCfgOn.data.publicKey, vapid.publicKey);
+    assert.equal(pushCustTry.status, 403);
+    assert.equal(pushAnonTry.status, 401);
+  });
+  const pushBadBodies = [
+    { endpoint: "http://fcm.googleapis.com/fcm/send/x", keys: pushKeys }, // not https
+    { endpoint: "https://evil.example.com/push", keys: pushKeys }, // SSRF host
+    { endpoint: "https://fcm.googleapis.com.evil.example/x", keys: pushKeys },
+    { endpoint: fcmEndpoint, keys: { p256dh: "short", auth: pushKeys.auth } },
+    { endpoint: fcmEndpoint, keys: { p256dh: pushKeys.p256dh, auth: "!!bad!!" } },
+    { endpoint: fcmEndpoint, keys: pushKeys, extra: true },
+    { endpoint: fcmEndpoint },
+  ];
+  const pushBadStatuses = [];
+  for (const body of pushBadBodies) {
+    pushBadStatuses.push(
+      (await call("POST", "/owner/push/subscribe", { token: ownerToken, body })).status);
+  }
+  const pushSubOk = await call("POST", "/owner/push/subscribe", {
+    token: ownerToken, body: { endpoint: fcmEndpoint, keys: pushKeys },
+  });
+  const pushSubAgain = await call("POST", "/owner/push/subscribe", {
+    token: ownerToken, body: { endpoint: fcmEndpoint, keys: pushKeys },
+  });
+  check("push subscribe validation 400s; valid upserts once (no double-ring)", () => {
+    assert.deepEqual(pushBadStatuses, pushBadBodies.map(() => 400),
+      `statuses=${pushBadStatuses}`);
+    assert.equal(pushSubOk.status, 201, JSON.stringify(pushSubOk.data));
+    assert.equal(pushSubAgain.status, 201);
+    assert.equal(pushSubs.length, 1);
+  });
+  // Mock sender: capture payloads, then fail, then expire (410).
+  const sentPayloads = [];
+  setPushSenderForTests(async (sub, payload) => { sentPayloads.push({ sub, payload }); });
+  const pushTest = await call("POST", "/owner/push/test", { token: ownerToken });
+  const fakeOrder = {
+    _id: "order123", total: 241,
+    items: [{ qty: 2 }, { qty: 1 }],
+    whatsappNumber: "+919999999999", address: { line1: "Secret Street" },
+  };
+  await notifyOwnerNewOrder(fakeOrder);
+  check("push test + new-order payload: items/total only, no phone/address", () => {
+    assert.equal(pushTest.status, 200, JSON.stringify(pushTest.data));
+    assert.equal(sentPayloads.length, 2);
+    const payload = sentPayloads[1].payload;
+    assert.equal(payload.title, "New order — WTF");
+    assert.match(payload.body, /3 items/);
+    assert.match(payload.body, /₹241/);
+    assert.equal(payload.tag, "wtf-order-order123");
+    assert.equal(payload.url, "/owner/orders");
+    assert.ok(!JSON.stringify(payload).includes("9999999999"));
+    assert.ok(!JSON.stringify(payload).includes("Secret"));
+    assert.deepEqual(buildNewOrderPayload(fakeOrder), payload);
+  });
+  setPushSenderForTests(async () => { throw new Error("push service down"); });
+  const failedNotify = await notifyOwnerNewOrder(fakeOrder);
+  check("push failure never throws (order creation cannot fail on push)", () => {
+    assert.equal(failedNotify.sent, 0);
+    assert.equal(failedNotify.failed, 1);
+    assert.equal(pushSubs.length, 1); // transient failure keeps the sub
+  });
+  setPushSenderForTests(async () => {
+    const err = new Error("Gone"); err.statusCode = 410; throw err;
+  });
+  const expiredNotify = await notifyOwnerNewOrder(fakeOrder);
+  check("410 from push service deletes the dead subscription", () => {
+    assert.equal(expiredNotify.removed, 1);
+    assert.equal(pushSubs.length, 0);
+  });
+  const pushTestNone = await call("POST", "/owner/push/test", { token: ownerToken });
+  check("push test with no subscribed device is a clear 400", () =>
+    assert.equal(pushTestNone.status, 400));
+  setPushSenderForTests(null);
+  delete process.env.VAPID_PUBLIC_KEY;
+  delete process.env.VAPID_PRIVATE_KEY;
+  delete process.env.VAPID_SUBJECT;
 
   const spamStatuses = [];
   for (let i = 0; i < 6; i += 1) {
