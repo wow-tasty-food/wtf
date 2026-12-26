@@ -289,14 +289,13 @@ const istDateKey = (date) =>
     timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit",
   }).format(new Date(date));
 
-// Daily income calendar: customer income on delivery/cash collection,
-// custom income at Cash Collected; totals include delivery fees.
-export const historyCalendar = asyncHandler(async (req, res) => {
-  const month = String(req.query.month || istDateKey(new Date()).slice(0, 7));
-  const m = /^(\d{4})-(\d{2})$/.exec(month);
-  if (!m || +m[2] < 1 || +m[2] > 12) throw new ApiError(400, "month must be YYYY-MM");
-  const start = new Date(Date.UTC(+m[1], +m[2] - 1, 1) - 5.5 * 3600e3);
-  const end = new Date(Date.UTC(+m[1], +m[2], 1) - 5.5 * 3600e3);
+// Daily income ("Sell") for an IST range — the ONE counting rule,
+// shared by the History calendar and the Revenue tab so both always
+// agree: customer income counts on delivery/cash collection, custom
+// income only at Cash Collected (legacy "completed" included);
+// rejected/cancelled/pending/served never count. Totals include
+// delivery fees (order.total). Returns a { "YYYY-MM-DD": day } map.
+async function dailyIncome(start, end) {
   const [customerOrders, customOrders] = await Promise.all([
     Order.find({ status: "delivered" }).lean(),
     CustomOrder.find({ status: { $in: ["cash_collected", "completed"] } }).lean(),
@@ -321,6 +320,17 @@ export const historyCalendar = asyncHandler(async (req, res) => {
     if (o.paymentStatus === "paid" || o.collectedAt) add(o.collectedAt || o.updatedAt || o.createdAt, o, "customer");
   }
   for (const o of customOrders) add(o.cashCollectedAt || o.completedAt, o, "custom");
+  return days;
+}
+
+// Daily income calendar (History tab).
+export const historyCalendar = asyncHandler(async (req, res) => {
+  const month = String(req.query.month || istDateKey(new Date()).slice(0, 7));
+  const m = /^(\d{4})-(\d{2})$/.exec(month);
+  if (!m || +m[2] < 1 || +m[2] > 12) throw new ApiError(400, "month must be YYYY-MM");
+  const start = new Date(Date.UTC(+m[1], +m[2] - 1, 1) - 5.5 * 3600e3);
+  const end = new Date(Date.UTC(+m[1], +m[2], 1) - 5.5 * 3600e3);
+  const days = await dailyIncome(start, end);
   const list = Object.values(days).sort((a, b) => a.date.localeCompare(b.date));
   res.json({
     success: true, month, days: list,
@@ -517,6 +527,68 @@ export const listExpensesForDate = asyncHandler(async (req, res) => {
   res.json({
     success: true, date, expenses,
     total: roundMoney(expenses.reduce((s, e) => s + (e.rate || 0), 0)),
+  });
+});
+
+// ---- Revenue: Date | Sell | Expenses | Revenue, nothing else ------------
+// Sell reuses dailyIncome() above (the History calendar rule), Expenses
+// is the day's Expense total, Revenue = Sell - Expenses. One row per
+// IST date in [from, to] — zero days included — oldest first, with
+// server-computed totals for the range.
+const MAX_REVENUE_DAYS = 366;
+const parseDateKey = (value) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ""));
+  if (!m) return null;
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  // Reject overflow dates like 2020-02-31 (Date.UTC would roll over).
+  if (d.getUTCFullYear() !== +m[1] || d.getUTCMonth() !== +m[2] - 1 || d.getUTCDate() !== +m[3]) {
+    return null;
+  }
+  return d;
+};
+const dateKeyOf = (d) =>
+  `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
+
+export const revenueReport = asyncHandler(async (req, res) => {
+  const from = String(req.query.from || "");
+  const to = String(req.query.to || "");
+  const fromDate = parseDateKey(from);
+  const toDate = parseDateKey(to);
+  if (!fromDate || !toDate) {
+    throw new ApiError(400, "from and to must be YYYY-MM-DD");
+  }
+  const dayCount = Math.round((toDate - fromDate) / 86400e3) + 1;
+  if (dayCount < 1) throw new ApiError(400, "from must be on or before to");
+  if (dayCount > MAX_REVENUE_DAYS) {
+    throw new ApiError(400, `Range too large (max ${MAX_REVENUE_DAYS} days)`);
+  }
+  const start = istDayRange(from).start;
+  const end = istDayRange(to).end;
+  const [incomeByDate, expenses] = await Promise.all([
+    dailyIncome(start, end),
+    // Expense dates are IST strings: string range, exclusive next day.
+    Expense.find({
+      date: { $gte: from, $lt: dateKeyOf(new Date(toDate.getTime() + 86400e3)) },
+    }).lean(),
+  ]);
+  const expensesByDate = {};
+  for (const e of expenses) {
+    expensesByDate[e.date] = roundMoney((expensesByDate[e.date] || 0) + (e.rate || 0));
+  }
+  const days = [];
+  for (let i = 0; i < dayCount; i += 1) {
+    const date = dateKeyOf(new Date(fromDate.getTime() + i * 86400e3));
+    const sell = roundMoney(incomeByDate[date]?.income || 0);
+    const spent = expensesByDate[date] || 0;
+    days.push({ date, sell, expenses: spent, revenue: roundMoney(sell - spent) });
+  }
+  res.json({
+    success: true, from, to, days,
+    totals: {
+      sell: roundMoney(days.reduce((s, d) => s + d.sell, 0)),
+      expenses: roundMoney(days.reduce((s, d) => s + d.expenses, 0)),
+      revenue: roundMoney(days.reduce((s, d) => s + d.revenue, 0)),
+    },
   });
 });
 

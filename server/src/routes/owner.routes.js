@@ -6,7 +6,7 @@ import {
   updateOrderStatus, markCashCollected, ownerSummary, listOwnerMenu,
   createMenuItem, setMenuAvailability, deleteMenuItem,
   listCustomOrders, createCustomOrder, updateCustomOrderStatus, listHistory, historyCalendar,
-  createExpense, expenseCalendar, listExpensesForDate,
+  createExpense, expenseCalendar, listExpensesForDate, revenueReport,
 } from "../controllers/owner.controller.js";
 import {
   settingsSchema, orderStatusSchema, menuCreateSchema,
@@ -37,6 +37,9 @@ router.patch("/custom-orders/:id/status", validate(customOrderStatusSchema), upd
 router.post("/expenses", validate(expenseCreateSchema), createExpense);
 router.get("/expenses/calendar", expenseCalendar);
 router.get("/expenses", listExpensesForDate);
+
+// Revenue: daily Sell - Expenses for an IST date range (from/to).
+router.get("/revenue", revenueReport);
 
 router.get("/menu", listOwnerMenu);
 router.post("/menu", validate(menuCreateSchema), createMenuItem);
