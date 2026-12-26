@@ -178,6 +178,20 @@ export default function OwnerOrderCard({ order, onChanged }) {
 
       <div className="mt-3"><ErrorText>{error}</ErrorText></div>
 
+      {/* Explicit Accept for pending orders: the stepper's next circle
+          works but owners didn't discover it — a new order needs one
+          obvious primary action. Later stages keep the stepper. */}
+      {order.status === "pending" && !rejecting && (
+        <Button
+          onClick={() => act("accepted", () => ownerAPI.updateOrderStatus(order._id, "accepted"))}
+          loading={busy === "accepted"}
+          disabled={!!busy}
+          className="mt-5 w-full py-3.5 text-base"
+        >
+          ✓ Accept order
+        </Button>
+      )}
+
       {/* Tracking stepper — tap the next numbered step to advance */}
       {stepIndex >= 0 && !rejecting && (
         <div className="mt-5">

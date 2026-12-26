@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { createPortal } from "react-dom";
 
 export default function Modal({ open, onClose, title, children, wide = false }) {
   useEffect(() => {
@@ -16,8 +17,12 @@ export default function Modal({ open, onClose, title, children, wide = false }) 
 
   if (!open) return null;
 
-  return (
-    <div className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center">
+  // Portal to <body>: rendered inline, the modal inherits whatever
+  // stacking context its page creates — the checkout Bill details /
+  // Place order sticky panel painted ON TOP of the address modal.
+  // At body level with a high z-index nothing on the page can cover it.
+  return createPortal(
+    <div className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center">
       <button
         aria-label="Close"
         onClick={onClose}
@@ -42,6 +47,7 @@ export default function Modal({ open, onClose, title, children, wide = false }) 
         </div>
         <div className="px-5 py-4">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

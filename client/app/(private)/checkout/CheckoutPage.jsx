@@ -250,7 +250,7 @@ export default function CheckoutPage() {
             </Card>
           </div>
 
-          <div className="xl:sticky xl:top-24">
+          <div className="isolate z-0 xl:sticky xl:top-24">
             <CartSummary distanceKm={distanceKm} deliveryFee={bill.deliveryFee} total={total} />
             <Button
               onClick={placeOrder}
