@@ -140,6 +140,10 @@ export const ownerAPI = {
 
   getExpenses: (date) => api.get("/owner/expenses", { params: { date } }),
 
+  // Revenue: daily Sell / Expenses / Revenue rows + totals.
+  // from/to are IST "YYYY-MM-DD", inclusive.
+  getRevenue: (from, to) => api.get("/owner/revenue", { params: { from, to } }),
+
   createCustomOrder: (data) => api.post("/owner/custom-orders", data),
 
   // status: "pending" | "served" | "cash_collected" (undo allowed)

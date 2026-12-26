@@ -1075,6 +1075,103 @@ try {
     assert.ok(today && today.total >= 900, JSON.stringify(expTodayCal.data.days));
   });
 
+  // Revenue: Date | Sell | Expenses | Revenue for an IST range.
+  // Sell reuses the History-calendar rule (customer on delivery/cash
+  // collection, custom only at Cash Collected); seed a fixed Feb 2020
+  // window so the maths is exact, including a zero-sell negative day.
+  const revItem = { menuItem: coffee._id, variantId: coffee.variants[0]._id,
+    name: "Coffee", variantLabel: "Regular", price: 20, qty: 1 };
+  const seedOrder = async (fields) => {
+    const doc = new Order({
+      customer: customer._id, items: [revItem],
+      address: { line1: "1 Test Street" }, whatsappNumber: "+919876543210",
+      ...fields,
+    });
+    await doc.validate();
+    orders.push(doc);
+    return doc;
+  };
+  const seedCustom = async (fields, { legacy = false } = {}) => {
+    const doc = new CustomOrder({
+      items: [{ name: "Coffee", variantLabel: "Regular", price: 20, qty: 1 }],
+      ...fields,
+    });
+    await doc.validate();
+    if (legacy) doc.status = "completed"; // pre-enum legacy doc
+    customOrders.push(doc);
+    return doc;
+  };
+  // 2020-02-10 Sell = 200 (delivered+paid) + 100 (custom cash) = 300.
+  await seedOrder({ orderNumber: "WTF-REV1", subtotal: 184, deliveryFee: 16, total: 200,
+    status: "delivered", paymentStatus: "paid",
+    collectedAt: new Date("2020-02-10T12:00:00+05:30") });
+  await seedOrder({ orderNumber: "WTF-REV2", subtotal: 999, deliveryFee: 0, total: 999,
+    status: "delivered", paymentStatus: "pending" }); // unpaid: no Sell
+  await seedOrder({ orderNumber: "WTF-REV3", subtotal: 500, deliveryFee: 0, total: 500,
+    status: "pending", paymentStatus: "pay_later" }); // not delivered
+  await seedOrder({ orderNumber: "WTF-REV4", subtotal: 500, deliveryFee: 0, total: 500,
+    status: "rejected", paymentStatus: "pay_later" }); // rejected
+  await seedCustom({ orderNumber: "CUST-REV1", subtotal: 100, deliveryFee: 0, total: 100,
+    status: "cash_collected", paymentStatus: "paid",
+    cashCollectedAt: new Date("2020-02-10T18:00:00+05:30") });
+  await seedCustom({ orderNumber: "CUST-REV2", subtotal: 700, deliveryFee: 0, total: 700,
+    status: "served", paymentStatus: "pending",
+    servedAt: new Date("2020-02-10T13:00:00+05:30") }); // served only: no Sell
+  // 2020-02-12 Sell = 50 via a legacy completed custom order.
+  await seedCustom({ orderNumber: "CUST-REV3", subtotal: 50, deliveryFee: 0, total: 50,
+    status: "cash_collected", paymentStatus: "paid",
+    completedAt: new Date("2020-02-12T12:00:00+05:30") }, { legacy: true });
+  for (const seed of [
+    { item: "Chicken", rate: 120, note: "", date: "2020-02-10" },
+    { item: "Eggs", rate: 80, note: "", date: "2020-02-11" }, // negative day
+    { item: "Outside range", rate: 999, note: "", date: "2020-02-13" },
+  ]) {
+    const doc = new Expense(seed);
+    doc.createdAt = new Date(`${seed.date}T10:00:00+05:30`);
+    doc.updatedAt = doc.createdAt;
+    await doc.validate();
+    expenses.push(doc);
+  }
+  const revCustTry = await call("GET", "/owner/revenue?from=2020-02-10&to=2020-02-12", { token });
+  const revAnonTry = await call("GET", "/owner/revenue?from=2020-02-10&to=2020-02-12");
+  const revenue = await call("GET", "/owner/revenue?from=2020-02-10&to=2020-02-12",
+    { token: ownerToken });
+  const revHistCal = await call("GET", "/owner/history/calendar?month=2020-02",
+    { token: ownerToken });
+  check("revenue: Sell rules + expenses + negative day + totals; agrees with History calendar", () => {
+    assert.equal(revCustTry.status, 403);
+    assert.equal(revAnonTry.status, 401);
+    assert.equal(revenue.status, 200, JSON.stringify(revenue.data));
+    assert.deepEqual(revenue.data.days, [
+      { date: "2020-02-10", sell: 300, expenses: 120, revenue: 180 },
+      { date: "2020-02-11", sell: 0, expenses: 80, revenue: -80 },
+      { date: "2020-02-12", sell: 50, expenses: 0, revenue: 50 },
+    ]);
+    assert.deepEqual(revenue.data.totals, { sell: 350, expenses: 200, revenue: 150 });
+    // Same Sell definition as the History calendar daily income.
+    const hist = Object.fromEntries(revHistCal.data.days.map((d) => [d.date, d.income]));
+    assert.equal(hist["2020-02-10"], 300);
+    assert.equal(hist["2020-02-12"], 50);
+  });
+  const revBadPaths = [
+    "/owner/revenue", // missing from/to
+    "/owner/revenue?from=2020-02-31&to=2020-03-01", // not a real date
+    "/owner/revenue?from=2020-02-12&to=2020-02-10", // reversed
+    "/owner/revenue?from=2020-01-01&to=2021-01-01", // 367 days > cap
+    "/owner/revenue?from=10-02-2020&to=2020-02-12", // wrong format
+  ];
+  const revBadStatuses = [];
+  for (const path of revBadPaths) {
+    revBadStatuses.push((await call("GET", path, { token: ownerToken })).status);
+  }
+  const revMaxRange = await call("GET", "/owner/revenue?from=2020-01-01&to=2020-12-31",
+    { token: ownerToken });
+  check("revenue validation: missing/bad/reversed/oversized range 400; 366 days ok", () => {
+    assert.deepEqual(revBadStatuses, revBadPaths.map(() => 400), `statuses=${revBadStatuses}`);
+    assert.equal(revMaxRange.status, 200, JSON.stringify(revMaxRange.data).slice(0, 200));
+    assert.equal(revMaxRange.data.days.length, 366);
+  });
+
   const spamStatuses = [];
   for (let i = 0; i < 6; i += 1) {
     const r = await call("POST", "/orders", { token, body: orderBody });

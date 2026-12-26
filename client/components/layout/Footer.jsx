@@ -26,6 +26,7 @@ export default function Footer() {
               <Link href="/owner/orders" className="block hover:text-amber-glow">Orders</Link>
               <Link href="/owner/custom-orders" className="block hover:text-amber-glow">Custom Orders</Link>
               <Link href="/owner/expenses" className="block hover:text-amber-glow">Expenses</Link>
+              <Link href="/owner/revenue" className="block hover:text-amber-glow">Revenue</Link>
               <Link href="/owner/menu" className="block hover:text-amber-glow">Menu</Link>
               <Link href="/owner/settings" className="block hover:text-amber-glow">Settings</Link>
             </>
