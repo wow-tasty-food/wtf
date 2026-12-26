@@ -2,7 +2,8 @@
 
 import "leaflet/dist/leaflet.css";
 import { useEffect, useRef, useState } from "react";
-import { profileAPI } from "@/lib/axios";
+import { profileAPI, configAPI } from "@/lib/axios";
+import { haversineKm, deliveryFeeForDistance, formatKm, formatINR, FALLBACK_SHOP } from "@/lib/format";
 import { useAuth } from "@/context/AuthContext";
 import Modal from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";
@@ -41,6 +42,14 @@ export default function AddressMapPicker({ open, onClose, address = null, onSave
   const [form, setForm] = useState({ label: "Home", house: "", line1: "", area: "", landmark: "", pincode: "" });
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [accuracy, setAccuracy] = useState(null);
+  const [shop, setShop] = useState(FALLBACK_SHOP);
+  const [rates, setRates] = useState({});
+  const manualRef = useRef(false); // user chose a spot: late GPS must not override
+  const programmaticRef = useRef(false);
+  const reverseTimer = useRef(null);
+  const autoLine1Ref = useRef("");
 
   // Initialise form + pin when opened (adjust state during render,
   // per React docs, instead of an effect).
@@ -51,6 +60,7 @@ export default function AddressMapPicker({ open, onClose, address = null, onSave
     if (open) {
       setError("");
       setQuery("");
+      setAccuracy(null);
       if (address) {
         setForm({
           label: address.label || "Home",
@@ -68,6 +78,31 @@ export default function AddressMapPicker({ open, onClose, address = null, onSave
     }
   }
 
+  const scheduleReverse = (point) => {
+    clearTimeout(reverseTimer.current);
+    reverseTimer.current = setTimeout(() => reverseGeocode(point), 800);
+  };
+
+  const reverseGeocode = async ({ lat, lng }) => {
+    try {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/reverse?format=json&zoom=18&addressdetails=1&lat=${lat}&lon=${lng}`
+      );
+      const data = await res.json();
+      const a = data?.address || {};
+      const area = a.suburb || a.neighbourhood || a.city_district || a.town || a.city || "";
+      const line1 = [a.road, area, a.city || a.town].filter(Boolean).join(", ");
+      setForm((f) => ({
+        ...f,
+        area: area || f.area,
+        pincode: a.postcode || f.pincode,
+        line1: !f.line1 || f.line1 === autoLine1Ref.current ? line1 || f.line1 : f.line1,
+      }));
+      if (line1) autoLine1Ref.current = line1;
+    } catch { /* autofill is best-effort; manual entry still works */ }
+  };
+
+
   // Build the Leaflet map (dynamic import: Leaflet needs window).
   useEffect(() => {
     if (!open) return;
@@ -83,9 +118,13 @@ export default function AddressMapPicker({ open, onClose, address = null, onSave
         })
           .on("tileerror", () => setMapFailed(true))
           .addTo(map);
+        map.on("dragstart", () => { manualRef.current = true; setLocating(false); });
         map.on("moveend", () => {
           const c = map.getCenter();
-          setPin({ lat: Number(c.lat.toFixed(6)), lng: Number(c.lng.toFixed(6)) });
+          const next = { lat: Number(c.lat.toFixed(6)), lng: Number(c.lng.toFixed(6)) };
+          setPin(next);
+          if (!programmaticRef.current) scheduleReverse(next);
+          programmaticRef.current = false;
         });
         mapRef.current = map;
         setMapReady(true);
@@ -105,9 +144,12 @@ export default function AddressMapPicker({ open, onClose, address = null, onSave
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  const movePin = (lat, lng, areaName, pincode) => {
+  const movePin = (lat, lng, areaName, pincode, manual = true) => {
+    if (manual) { manualRef.current = true; setLocating(false); }
     setPin({ lat, lng });
+    programmaticRef.current = true;
     mapRef.current?.setView([lat, lng], 16, { animate: true });
+    if (!areaName) scheduleReverse({ lat, lng });
     setForm((f) => ({
       ...f,
       area: areaName || f.area,
@@ -116,17 +158,52 @@ export default function AddressMapPicker({ open, onClose, address = null, onSave
     }));
   };
 
-  const useCurrentLocation = () => {
+  const locateMe = () => {
     if (!navigator.geolocation) {
+      setLocating(false);
       setError("Location isn't available in this browser — search your area instead.");
       return;
     }
+    setLocating(true);
+    setError("");
     navigator.geolocation.getCurrentPosition(
-      (pos) => movePin(Number(pos.coords.latitude.toFixed(6)), Number(pos.coords.longitude.toFixed(6))),
-      () => setError("Couldn't get your location. Search your area or move the pin instead."),
-      { timeout: 8000 }
+      (pos) => {
+        setLocating(false);
+        if (manualRef.current) return; // user already picked a different spot
+        setAccuracy(Math.round(pos.coords.accuracy || 0) || null);
+        movePin(Number(pos.coords.latitude.toFixed(6)), Number(pos.coords.longitude.toFixed(6)), null, null, false);
+      },
+      () => {
+        setLocating(false);
+        if (!manualRef.current)
+          setError("Couldn't detect your location — search your area or move the pin instead.");
+      },
+      { timeout: 10000, enableHighAccuracy: true, maximumAge: 60000 }
     );
   };
+
+  // First-time setup: auto-detect on open for a NEW address only.
+  useEffect(() => {
+    if (!open) return;
+    autoLine1Ref.current = address?.line1 || "";
+    if (address) { manualRef.current = true; return; }
+    manualRef.current = false;
+    const t = setTimeout(locateMe, 0);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, address]);
+
+  // Shop pin + rates for the distance/fee preview (server stays authoritative).
+  useEffect(() => {
+    if (!open) return;
+    configAPI.getConfig().then(({ data }) => {
+      if (data.shop?.lat && data.shop?.lng) setShop({ lat: data.shop.lat, lng: data.shop.lng });
+      if (data.delivery) setRates(data.delivery);
+    }).catch(() => {});
+  }, [open]);
+
+  const distanceKm = haversineKm(shop, pin);
+  const feePreview = deliveryFeeForDistance(distanceKm, rates.freeRadiusKm, rates.perKmRate);
 
   const suggestions = LOCALITIES.filter((l) =>
     l.name.toLowerCase().includes(query.trim().toLowerCase())
@@ -223,11 +300,26 @@ export default function AddressMapPicker({ open, onClose, address = null, onSave
         </div>
         <button
           type="button"
-          onClick={useCurrentLocation}
+          onClick={locateMe}
           className="absolute bottom-3 right-3 z-[500] rounded-full bg-paper px-4 py-2 text-sm font-bold shadow-lg border border-ink/10 hover:text-flame"
         >
-          ◎ Use my current location
+          {locating ? "◎ Detecting…" : "◎ Use my current location"}
         </button>
+        {locating && (
+          <div className="absolute inset-x-3 top-3 z-[500] flex items-center justify-between gap-3 rounded-2xl bg-paper/95 px-4 py-3 shadow">
+            <span className="flex items-center gap-2 text-sm font-semibold">
+              <span className="h-4 w-4 animate-spin rounded-full border-2 border-flame border-t-transparent" aria-hidden />
+              Finding your location…
+            </span>
+            <button type="button" onClick={() => { manualRef.current = true; setLocating(false); }}
+              className="shrink-0 text-sm font-bold text-flame">Search instead</button>
+          </div>
+        )}
+        {!locating && accuracy != null && (
+          <p className="absolute left-3 top-3 z-[500] rounded-full bg-green-100 px-3 py-1.5 text-xs font-bold text-green-800 shadow">
+            ✓ Location found{accuracy ? ` · ±${accuracy}m` : ""}
+          </p>
+        )}
         {(!mapReady || mapFailed) && (
           <p className="absolute left-3 top-3 z-[500] max-w-[70%] rounded-xl bg-paper/95 px-3 py-2 text-xs font-medium text-ink/70 shadow">
             {mapFailed
@@ -237,7 +329,10 @@ export default function AddressMapPicker({ open, onClose, address = null, onSave
         )}
       </div>
       <p className="mt-2 text-center text-sm font-medium text-ink/60">
-        Move the map so the pin is on your spot · {pin.lat.toFixed(4)}, {pin.lng.toFixed(4)}
+        Move the map so the pin is on your spot
+        {distanceKm != null && (
+          <> · {formatKm(distanceKm)} from shop · {feePreview === 0 ? "Free delivery 🎉" : `Delivery ${formatINR(feePreview)}`}</>
+        )}
       </p>
 
       {/* Address form */}
