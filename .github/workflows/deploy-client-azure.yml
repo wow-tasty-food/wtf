@@ -55,3 +55,5 @@ jobs:
           app-name: wtf-client
           publish-profile: ${{ secrets.AZURE_CLIENT_PUBLISH_PROFILE }}
           package: client/deploy
+          clean: true
+          restart: true
