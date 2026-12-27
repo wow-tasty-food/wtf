@@ -177,7 +177,7 @@ export default function DiscountSettingsSection() {
             if (dirty && !saving) save(percent, purpose);
           }
         }}
-        placeholder="Eid special"
+        placeholder="New year sale"
       />
 
       <p className="rounded-xl bg-orange-50 px-3 py-2 text-sm font-medium text-ink/70">
