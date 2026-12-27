@@ -6,6 +6,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useMounted } from "@/lib/useMounted";
 import Spinner from "@/components/ui/Spinner";
 import Button from "@/components/ui/Button";
+import OwnerNotificationBell from "@/components/owner/OwnerNotificationBell";
 
 const NAV = [
   { href: "/owner", label: "Dashboard", icon: "📊", exact: true },
@@ -127,7 +128,10 @@ export default function OwnerShell({ title, subtitle, actions, children }) {
             <h1 className="font-display text-3xl font-extrabold sm:text-4xl">{title}</h1>
             {subtitle && <p className="mt-1.5 text-ink/60">{subtitle}</p>}
           </div>
-          {actions}
+          <div className="flex items-center gap-2">
+            {actions}
+            <OwnerNotificationBell />
+          </div>
         </div>
 
         {children}

@@ -8,10 +8,14 @@ import {
   listCustomOrders, createCustomOrder, updateCustomOrderStatus, listHistory, historyCalendar,
   createExpense, expenseCalendar, listExpensesForDate, revenueReport,
 } from "../controllers/owner.controller.js";
+import { pushTestLimiter } from "../middleware/rateLimit.js";
+import {
+  getPushConfigEndpoint, subscribePush, unsubscribePush, testPush,
+} from "../controllers/push.controller.js";
 import {
   settingsSchema, orderStatusSchema, menuCreateSchema,
   availabilitySchema, customOrderCreateSchema, customOrderStatusSchema,
-  expenseCreateSchema,
+  expenseCreateSchema, pushSubscribeSchema, pushUnsubscribeSchema,
 } from "../validators/owner.validator.js";
 
 // All owner APIs: logged in via regular OTP + email == OWNER_EMAIL.
@@ -37,6 +41,12 @@ router.patch("/custom-orders/:id/status", validate(customOrderStatusSchema), upd
 router.post("/expenses", validate(expenseCreateSchema), createExpense);
 router.get("/expenses/calendar", expenseCalendar);
 router.get("/expenses", listExpensesForDate);
+
+// Web Push: owner device subscriptions for lock-screen order alerts.
+router.get("/push/config", getPushConfigEndpoint);
+router.post("/push/subscribe", validate(pushSubscribeSchema), subscribePush);
+router.post("/push/unsubscribe", validate(pushUnsubscribeSchema), unsubscribePush);
+router.post("/push/test", pushTestLimiter, testPush);
 
 // Revenue: daily Sell - Expenses for an IST date range (from/to).
 router.get("/revenue", revenueReport);

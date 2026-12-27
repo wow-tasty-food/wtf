@@ -144,6 +144,12 @@ export const ownerAPI = {
   // from/to are IST "YYYY-MM-DD", inclusive.
   getRevenue: (from, to) => api.get("/owner/revenue", { params: { from, to } }),
 
+  // Web Push (owner lock-screen order alerts).
+  getPushConfig: () => api.get("/owner/push/config"),
+  subscribePush: (data) => api.post("/owner/push/subscribe", data),
+  unsubscribePush: (data) => api.post("/owner/push/unsubscribe", data),
+  testPush: () => api.post("/owner/push/test"),
+
   createCustomOrder: (data) => api.post("/owner/custom-orders", data),
 
   // status: "pending" | "served" | "cash_collected" (undo allowed)

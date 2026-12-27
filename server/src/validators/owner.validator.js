@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isAllowedPushEndpoint } from "../services/push.service.js";
 
 export const settingsSchema = z
   .object({
@@ -71,4 +72,36 @@ export const expenseCreateSchema = z.strictObject({
   item: z.string().trim().min(1).max(80),
   rate: z.number().min(0.01).max(100000),
   note: z.string().trim().max(300).optional(),
+});
+
+// Web Push subscription from the owner's browser. Strict: only the
+// endpoint + encryption keys the Push API issues. Endpoint host is
+// allowlisted in the schema refine (anti-SSRF — the server POSTs to
+// this URL); keys are base64url as issued by the browser.
+
+const base64url = (min, max) =>
+  z
+    .string()
+    .min(min)
+    .max(max)
+    .regex(/^[A-Za-z0-9_-]+={0,2}$/, "must be base64url");
+
+const pushEndpoint = z
+  .string()
+  .min(20)
+  .max(2048)
+  .refine(isAllowedPushEndpoint, {
+    message: "endpoint must be an https URL from a known push service",
+  });
+
+export const pushSubscribeSchema = z.strictObject({
+  endpoint: pushEndpoint,
+  keys: z.strictObject({
+    p256dh: base64url(60, 200),
+    auth: base64url(16, 64),
+  }),
+});
+
+export const pushUnsubscribeSchema = z.strictObject({
+  endpoint: pushEndpoint,
 });
