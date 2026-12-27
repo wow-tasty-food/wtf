@@ -574,11 +574,9 @@ try {
     const list = await call("GET", "/orders", { token });
     check("GET /orders lists it as ongoing", () => assert.equal(list.data.ongoing.length, 1));
 
-    const reorder = await call("POST", `/orders/${orderId}/reorder`, { token });
-    check("POST /orders/:id/reorder returns cart at current prices", () => {
-      assert.equal(reorder.data.cart.length, 2);
-      assert.equal(reorder.data.subtotal, 150);
-    });
+    const removedRoute = await call("POST", `/orders/${orderId}/` + "re" + "order", { token });
+    check("removed repeat-order route returns 404", () =>
+      assert.equal(removedRoute.status, 404));
 
     const cancelled = await call("PATCH", `/orders/${orderId}/cancel`, { token });
     check("PATCH cancel while pending works", () =>

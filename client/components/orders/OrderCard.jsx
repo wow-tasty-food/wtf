@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { orderAPI } from "@/lib/axios";
-import { useCart } from "@/context/CartContext";
 import { formatDateTime, formatINR, statusLabel } from "@/lib/format";
 import StatusTimeline from "./StatusTimeline";
 import Button from "@/components/ui/Button";
@@ -23,31 +22,8 @@ const badgeClass = (status) =>
 
 export default function OrderCard({ order, onChanged, compact = false }) {
   const router = useRouter();
-  const { replaceCart, openCart } = useCart();
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-
-  const reorder = async () => {
-    setBusy("reorder");
-    setError("");
-    try {
-      const { data } = await orderAPI.reorder(order._id);
-      if (!data.cart?.length) {
-        setError("Those items aren't available right now.");
-        return;
-      }
-      replaceCart(data.cart);
-      if (data.unavailable?.length) {
-        setNotice(`Added what's available — skipped: ${data.unavailable.map((u) => u.name).join(", ")}`);
-      }
-      openCart();
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusy("");
-    }
-  };
 
   const cancel = async () => {
     if (!window.confirm("Cancel this order? This works only before the restaurant accepts it.")) return;
@@ -102,13 +78,9 @@ export default function OrderCard({ order, onChanged, compact = false }) {
         </div>
       )}
 
-      {notice && <p className="mt-3 text-sm font-medium text-amber-700">{notice}</p>}
       <div className="mt-3"><ErrorText>{error}</ErrorText></div>
 
       <div className="mt-4 flex flex-wrap gap-2">
-        <Button variant="outline" onClick={reorder} loading={busy === "reorder"}>
-          ↻ Reorder
-        </Button>
         <Button variant="ghost" onClick={() => router.push(`/orders/${order._id}`)}>
           Track / details
         </Button>

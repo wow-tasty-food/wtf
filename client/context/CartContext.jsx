@@ -83,24 +83,6 @@ export function CartProvider({ children }) {
 
   const clearCart = useCallback(() => setItems([]), []);
 
-  /** Replace the whole cart (used by one-click reorder). */
-  const replaceCart = useCallback((cartItems) => {
-    setItems(
-      (cartItems || []).map((c) => ({
-        itemId: c.itemId,
-        variantId: c.variantId,
-        name: c.name,
-        slug: c.slug,
-        image: c.image,
-        category: c.category,
-        isVeg: c.isVeg,
-        variantLabel: c.variantLabel,
-        price: c.price,
-        qty: c.qty,
-      }))
-    );
-  }, []);
-
   const qtyOf = useCallback(
     (itemId, variantId) =>
       items.find((c) => c.itemId === itemId && c.variantId === variantId)?.qty || 0,
@@ -122,7 +104,6 @@ export function CartProvider({ children }) {
     updateQuantity,
     removeFromCart,
     clearCart,
-    replaceCart,
     qtyOf,
     isCartOpen,
     openCart: () => setCartOpen(true),

@@ -13,7 +13,7 @@ export default function ContactPage() {
         <p className="rounded-2xl border border-ink/10 bg-paper px-5 py-4">
           📦 <b>Order help:</b> check{" "}
           <Link href="/orders" className="font-semibold text-flame hover:underline">My orders</Link>{" "}
-          for live tracking, or reorder in one tap.
+          for live tracking of your order.
         </p>
         <p className="rounded-2xl border border-ink/10 bg-paper px-5 py-4">
           🕚 <b>Hours:</b> <ShopHoursText />, every day. Ordering pauses outside these hours.

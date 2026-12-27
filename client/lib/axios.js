@@ -91,8 +91,6 @@ export const orderAPI = {
 
   getOrder: (id) => api.get(`/orders/${id}`),
 
-  reorder: (id) => api.post(`/orders/${id}/reorder`),
-
   cancelOrder: (id) => api.patch(`/orders/${id}/cancel`),
 };
 
