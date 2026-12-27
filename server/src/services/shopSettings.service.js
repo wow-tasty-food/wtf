@@ -15,6 +15,8 @@ export function defaultShopSettings() {
     openedAt: null,
     openHour: OPEN_HOUR,
     closeHour: CLOSE_HOUR,
+    discountPercent: 0,
+    discountPurpose: "",
   };
 }
 
@@ -30,6 +32,8 @@ const normalize = (doc) => {
     openedAt: s?.openedAt ? new Date(s.openedAt) : null,
     openHour: Number.isInteger(s?.openHour) ? s.openHour : d.openHour,
     closeHour: Number.isInteger(s?.closeHour) ? s.closeHour : d.closeHour,
+    discountPercent: Number.isInteger(s?.discountPercent) ? s.discountPercent : 0,
+    discountPurpose: typeof s?.discountPurpose === "string" ? s.discountPurpose : "",
     updatedAt: s?.updatedAt || null,
   };
 };

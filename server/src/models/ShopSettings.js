@@ -16,6 +16,10 @@ const shopSettingsSchema = new mongoose.Schema(
     // Closed -> Open. Custom-order tabs show only this session.
     openedAt: { type: Date, default: null },
     openHour: { type: Number, default: 11, min: 0, max: 23 },
+    // Shop-wide discount (all menu items/sizes). 0 = off. Purpose is
+    // the optional label shown in the home marquee ("Eid special").
+    discountPercent: { type: Number, default: 0, min: 0, max: 90 },
+    discountPurpose: { type: String, trim: true, default: "", maxlength: 60 },
     closeHour: { type: Number, default: 22, min: 1, max: 24 },
   },
   { timestamps: true }

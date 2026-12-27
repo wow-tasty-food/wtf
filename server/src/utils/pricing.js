@@ -1,7 +1,8 @@
 // Shared bill rules — keep in sync with client/lib/format.js.
 // Delivery: FREE within FREE_RADIUS_KM of the shop, otherwise
 // ₹PER_KM_RATE per km on the TOTAL distance (rounded to whole rupees).
-// Payment is Cash on Delivery only. Discount stays 0 until coupons land.
+// Payment is Cash on Delivery only. Owner-set shop-wide discount %
+// applies to food only (never the delivery fee).
 import { MAX_DELIVERY_RADIUS_KM } from "./orderLimits.js";
 
 export const FREE_RADIUS_KM = 1.5;
@@ -48,6 +49,10 @@ export function shopConfig(settings = null) {
     : { ...fallback, isOpen: true, openHour: 11, closeHour: 22 };
   return {
     shop,
+    discount: {
+      percent: Number.isInteger(settings?.discountPercent) ? settings.discountPercent : 0,
+      purpose: settings?.discountPurpose || "",
+    },
     delivery: { freeRadiusKm: FREE_RADIUS_KM, perKmRate: PER_KM_RATE, maxRadiusKm: MAX_DELIVERY_RADIUS_KM },
     payment: { methods: ["cod"] }, // Cash on Delivery only
   };
@@ -77,12 +82,23 @@ export function deliveryFeeForDistance(distanceKm) {
 }
 
 /**
- * Bill for a subtotal delivered `distanceKm` from the shop.
+ * Discounted unit price, rounded to the nearest rupee. Client
+ * (lib/format.js) uses the identical formula so displayed prices
+ * always match what the server charges.
+ */
+export function discountedPrice(price, percent) {
+  const pct = Number.isInteger(percent) ? Math.min(90, Math.max(0, percent)) : 0;
+  return Math.round((Number(price) || 0) * (100 - pct) / 100);
+}
+
+/**
+ * Bill for an original (pre-discount) subtotal delivered
+ * `distanceKm` from the shop. `discount` is the server-computed
+ * discount amount (per-unit rounding, summed) — never client-sent.
  * distanceKm must be a number (controller requires a map pin first).
  */
-export function calculateBill(subtotal, distanceKm) {
+export function calculateBill(subtotal, distanceKm, discount = 0) {
   const deliveryFee = deliveryFeeForDistance(distanceKm);
-  const discount = 0;
   return {
     distanceKm: distanceKm == null ? null : Math.round(distanceKm * 100) / 100,
     deliveryFee,

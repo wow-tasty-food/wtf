@@ -27,7 +27,7 @@ import ErrorText from "@/components/ui/ErrorText";
 export default function CheckoutPage() {
   const confirm = useConfirm();
   const { customer, refreshCustomer } = useAuth();
-  const { items, subtotal, clearCart } = useCart();
+  const { items, subtotal, discount, clearCart } = useCart();
   const [selectedAddressId, setSelectedAddressId] = useState("");
   const [whatsappNumber, setWhatsappNumber] = useState("");
   const [note, setNote] = useState("");
@@ -147,7 +147,7 @@ export default function CheckoutPage() {
   const selectedAddress = addresses.find((a) => a._id === effectiveAddressId) || null;
   const shop = shopConfig?.shop || FALLBACK_SHOP;
   const distanceKm = selectedAddress ? haversineKm(shop, selectedAddress) : null;
-  const bill = calculateBill(subtotal, distanceKm, shopConfig?.delivery || {});
+  const bill = calculateBill(subtotal, distanceKm, shopConfig?.delivery || {}, discount);
   const total = bill.total;
 
   const placeOrder = async () => {

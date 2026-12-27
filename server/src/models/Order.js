@@ -26,6 +26,12 @@ const orderSchema = new mongoose.Schema(
     // Shop -> customer distance the delivery fee was calculated from.
     distanceKm: { type: Number, default: null },
     discount: { type: Number, default: 0 },
+    // Discount snapshot at order time: later Settings changes must
+    // never rewrite this order's bill or revenue. subtotal stays the
+    // original (pre-discount) food subtotal.
+    discountPercent: { type: Number, default: 0, min: 0, max: 90 },
+    discountPurpose: { type: String, default: "", maxlength: 60 },
+    originalSubtotal: { type: Number, default: 0 },
     total: { type: Number, required: true },
     address: {
       label: String,

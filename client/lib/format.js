@@ -34,13 +34,28 @@ export function deliveryFeeForDistance(distanceKm, freeRadiusKm = FREE_RADIUS_KM
  * deliveryFee is null and total is just the subtotal — checkout fills
  * in the real fee once an address with a map pin is selected.
  */
-export function calculateBill(subtotal, distanceKm = null, rates = {}) {
+/**
+ * Discounted unit price, nearest rupee — identical formula to
+ * server/src/utils/pricing.js so displayed = charged.
+ */
+export function discountedPrice(price, percent) {
+  const pct = Number.isInteger(percent) ? Math.min(90, Math.max(0, percent)) : 0;
+  return Math.round((Number(price) || 0) * (100 - pct) / 100);
+}
+
+/** Discount amount for cart lines: per-unit rounding, summed (server rule). */
+export function discountForItems(items, percent) {
+  if (!percent) return 0;
+  return items.reduce(
+    (sum, i) => sum + (i.price - discountedPrice(i.price, percent)) * i.qty, 0);
+}
+
+export function calculateBill(subtotal, distanceKm = null, rates = {}, discount = 0) {
   const deliveryFee = deliveryFeeForDistance(
     distanceKm,
     rates.freeRadiusKm ?? FREE_RADIUS_KM,
     rates.perKmRate ?? DELIVERY_PER_KM
   );
-  const discount = 0;
   return { deliveryFee, discount, total: subtotal + (deliveryFee ?? 0) - discount };
 }
 

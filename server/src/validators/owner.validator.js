@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { isAllowedPushEndpoint } from "../services/push.service.js";
 
+// Strict: unknown fields are rejected, not silently stored.
 export const settingsSchema = z
-  .object({
+  .strictObject({
     shopName: z.string().trim().min(1).max(80).optional(),
     address: z.string().trim().max(300).optional(),
     lat: z.number().min(-90).max(90).optional(),
@@ -10,6 +11,8 @@ export const settingsSchema = z
     isOpen: z.boolean().optional(),
     openHour: z.number().int().min(0).max(23).optional(),
     closeHour: z.number().int().min(1).max(24).optional(),
+    discountPercent: z.number().int().min(0).max(90).optional(),
+    discountPurpose: z.string().trim().max(60).optional(),
   })
   .refine((v) => Object.keys(v).length > 0, { message: "Nothing to update" })
   .refine(

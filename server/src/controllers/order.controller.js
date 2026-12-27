@@ -45,8 +45,9 @@ export const createOrder = asyncHandler(async (req, res) => {
     );
   }
 
-  const { items, subtotal } = await buildOrderItems(cart);
-  const bill = calculateBill(subtotal, distanceKm);
+  const { items, subtotal, discount: discountAmount } =
+    await buildOrderItems(cart, settings.discountPercent);
+  const bill = calculateBill(subtotal, distanceKm, discountAmount);
   const { deliveryFee, discount, total } = bill;
 
   assertOpen(new Date(), settings); // hours + manual Closed toggle, server-side
@@ -59,6 +60,9 @@ export const createOrder = asyncHandler(async (req, res) => {
     deliveryFee,
     distanceKm: bill.distanceKm,
     discount,
+    discountPercent: settings.discountPercent || 0,
+    discountPurpose: settings.discountPercent > 0 ? settings.discountPurpose || "" : "",
+    originalSubtotal: subtotal,
     total,
     address: {
       label: address.label,

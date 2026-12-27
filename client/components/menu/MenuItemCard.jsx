@@ -4,7 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useCart } from "@/context/CartContext";
 import { useAuth } from "@/context/AuthContext";
-import { categoryMeta, formatINR } from "@/lib/format";
+import { categoryMeta } from "@/lib/format";
+import Price from "@/components/ui/Price";
 import VegDot from "@/components/ui/VegDot";
 import QtyStepper from "@/components/ui/QtyStepper";
 
@@ -72,14 +73,14 @@ export default function MenuItemCard({ item, orderingOpen = true }) {
                     : "border-ink/15 bg-paper hover:border-flame"
                 }`}
               >
-                {v.label} · {formatINR(v.price)}
+                {v.label} · <Price price={v.price} />
               </button>
             ))}
           </div>
         )}
 
         <div className="mt-auto flex items-center justify-between pt-2">
-          <span className="font-display text-xl font-extrabold">{formatINR(variant.price)}</span>
+          <Price price={variant.price} className="font-display text-xl font-extrabold" />
           {qty > 0 ? (
             <QtyStepper qty={qty} onChange={(q) => updateQuantity(item._id, variant._id, q)} />
           ) : (
