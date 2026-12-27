@@ -52,6 +52,7 @@ const query = (value) => ({
       dir * (new Date(a.createdAt) - new Date(b.createdAt))));
   },
   populate: () => query(value),
+  select: () => query(value),
   skip: (n) => query(Array.isArray(value) ? value.slice(n) : value),
   limit: (n) => query(Array.isArray(value) ? value.slice(0, n) : value),
   lean: async () => value,
@@ -747,6 +748,9 @@ try {
             && o.status === "accepted"));
           assert.ok(alias.data.orders.some((o) => String(o._id) === String(farOrder._id)));
         });
+        const cancelAfterAccept = await call("PATCH", `/orders/${farOrder._id}/cancel`, { token });
+        check("customer cancel after owner accepts is rejected (400)", () =>
+          assert.equal(cancelAfterAccept.status, 400));
       }
       if (status === "delivered") {
         check("delivered marks COD paid + collectedAt (revenue on delivery)", () => {
@@ -1277,6 +1281,46 @@ try {
     assert.ok(!JSON.stringify(payload).includes("Secret"));
     assert.deepEqual(buildNewOrderPayload(fakeOrder), payload);
   });
+  // Amit 2026-12-27: same account's second order must notify again.
+  if (isOpenAt()) {
+    // Fresh account: the main test customer already spent the
+    // 10/hour order rate limit on earlier checks.
+    const repeatCustomer = new Customer({
+      email: "repeat@example.com", firstName: "Repeat", lastName: "Customer",
+      whatsappNumber: "+919111111111", ageVerified: true, emailVerified: true,
+    });
+    await repeatCustomer.validate();
+    registerCustomer(repeatCustomer);
+    const repeatToken = signCustomerToken(repeatCustomer);
+    const repeatAddr = await call("POST", "/profile/addresses", {
+      token: repeatToken,
+      body: {
+        label: "Home", line1: "College Street", area: "College Street",
+        pincode: "700073", lat: 22.5816, lng: 88.3639,
+      },
+    });
+    const repeatBody = { ...orderBody, addressId: repeatAddr.data.addresses[0]._id };
+    const beforePush = sentPayloads.length;
+    const again1 = await call("POST", "/orders", { token: repeatToken, body: repeatBody });
+    const again2 = await call("POST", "/orders", { token: repeatToken, body: repeatBody });
+    await new Promise((r) => setTimeout(r, 100)); // push is fire-and-forget
+    const ownerNew = await call("GET", "/owner/orders?filter=new", { token: ownerToken });
+    const ownerSum = await call("GET", "/owner/summary", { token: ownerToken });
+    check("same account second order: created, in owner New, pending IDs, push rings twice", () => {
+      assert.equal(again1.status, 201, JSON.stringify(again1.data));
+      assert.equal(again2.status, 201, JSON.stringify(again2.data));
+      const id1 = String(again1.data.order._id);
+      const id2 = String(again2.data.order._id);
+      assert.notEqual(id1, id2);
+      assert.ok(ownerNew.data.orders.some((o) => String(o._id) === id1));
+      assert.ok(ownerNew.data.orders.some((o) => String(o._id) === id2));
+      assert.ok(ownerSum.data.summary.pendingOrderIds.includes(id1));
+      assert.ok(ownerSum.data.summary.pendingOrderIds.includes(id2));
+      const fresh = sentPayloads.slice(beforePush);
+      assert.equal(fresh.length, 2, `push payloads=${fresh.length}`);
+      assert.notEqual(fresh[0].payload.tag, fresh[1].payload.tag);
+    });
+  }
   setPushSenderForTests(async () => { throw new Error("push service down"); });
   const failedNotify = await notifyOwnerNewOrder(fakeOrder);
   check("push failure never throws (order creation cannot fail on push)", () => {

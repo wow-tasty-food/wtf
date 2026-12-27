@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { usePolling } from "@/lib/usePolling";
 import { configAPI, orderAPI } from "@/lib/axios";
 import { useAuth } from "@/context/AuthContext";
 import { useCart } from "@/context/CartContext";
@@ -30,6 +31,7 @@ export default function CheckoutPage() {
   const [note, setNote] = useState("");
   const [picker, setPicker] = useState({ open: false, address: null });
   const [placing, setPlacing] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const [error, setError] = useState("");
   const [placed, setPlaced] = useState(null);
   const [shopConfig, setShopConfig] = useState(null);
@@ -49,15 +51,50 @@ export default function CheckoutPage() {
     };
   }, []);
 
+  // Second-order fix (render gate below): once the customer adds new
+  // items, the old "Order placed" screen must not block checkout
+  // again. The router cache can keep this component (and `placed`)
+  // alive across menu -> checkout navigation.
+
+  // Keep the placed order's status fresh on the success screen so the
+  // Cancel button disappears the moment the owner accepts.
+  const placedId = placed?._id;
+  const refreshPlaced = useCallback(async () => {
+    if (!placedId) return;
+    try {
+      const { data } = await orderAPI.getOrder(placedId);
+      setPlaced((prev) => (prev && prev._id === placedId ? data.order : prev));
+    } catch {
+      // Keep last known status; Track page surfaces errors.
+    }
+  }, [placedId]);
+  usePolling(refreshPlaced, [refreshPlaced]);
+
+  const cancelPlaced = async () => {
+    if (!placed) return;
+    if (!window.confirm("Cancel this order? This works only before the restaurant accepts it.")) return;
+    setCancelling(true);
+    setError("");
+    try {
+      const { data } = await orderAPI.cancelOrder(placed._id);
+      setPlaced(data.order);
+    } catch (err) {
+      setError(err.message);
+      void refreshPlaced();
+    } finally {
+      setCancelling(false);
+    }
+  };
+
   if (!customer) return null;
 
-  if (placed) {
+  if (placed && items.length === 0) {
     return (
       <div className="px-4 py-12">
         <div className="mx-auto max-w-xl rounded-[2rem] border border-ink/10 bg-paper p-7 text-center shadow-[0_24px_50px_-24px_rgba(23,19,16,0.45)]">
-          <p className="text-6xl" aria-hidden>🎉</p>
+          <p className="text-6xl" aria-hidden>{placed.status === "cancelled" ? "🚫" : "🎉"}</p>
           <h1 className="mt-3 font-display text-3xl font-extrabold">
-            Order placed, {customer.firstName}!
+            {placed.status === "cancelled" ? "Order cancelled" : `Order placed, ${customer.firstName}!`}
           </h1>
           <p className="mt-2 text-ink/65">
             Order <b className="text-ink">{placed.orderNumber}</b> · {formatINR(placed.total)} ·{" "}
@@ -67,16 +104,32 @@ export default function CheckoutPage() {
           <div className="mt-7 text-left">
             <StatusTimeline status={placed.status} />
           </div>
-          <p className="mt-5 text-sm text-ink/55">
-            You can cancel free of charge until the restaurant accepts your order.
-          </p>
+          {placed.status === "pending" ? (
+            <p className="mt-5 text-sm text-ink/55">
+              You can cancel free of charge until the restaurant accepts your order.
+            </p>
+          ) : placed.status === "cancelled" ? (
+            <p className="mt-5 text-sm font-semibold text-red-700">
+              This order was cancelled. No cash to pay.
+            </p>
+          ) : (
+            <p className="mt-5 text-sm text-ink/55">
+              The restaurant has accepted your order, so it can no longer be cancelled here.
+            </p>
+          )}
+          <div className="mt-3"><ErrorText>{error}</ErrorText></div>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <Link href={`/orders/${placed._id}`}>
               <Button className="px-7 py-3">Track my order</Button>
             </Link>
-            <Link href="/menu">
-              <Button variant="outline" className="px-7 py-3">Back to menu</Button>
+            <Link href="/menu" onClick={() => setPlaced(null)}>
+              <Button variant="outline" className="px-7 py-3">Order more food</Button>
             </Link>
+            {placed.status === "pending" && (
+              <Button variant="danger" onClick={cancelPlaced} loading={cancelling} className="px-7 py-3">
+                Cancel order
+              </Button>
+            )}
           </div>
         </div>
       </div>

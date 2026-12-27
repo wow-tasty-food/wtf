@@ -53,7 +53,7 @@ export default function OwnerNotificationBell() {
   const [message, setMessage] = useState("");
   const [installed, setInstalled] = useState(false);
   const audioCtxRef = useRef(null);
-  const prevPendingRef = useRef(null); // null = first load, never chime
+  const seenPendingRef = useRef(null); // null = first load, never chime
   const soundOnRef = useRef(true);
 
   const refreshStatus = useCallback(async () => {
@@ -111,19 +111,21 @@ export default function OwnerNotificationBell() {
     };
   }, [refreshStatus]);
 
-  // Pending badge + in-page chime when the count grows.
+  // Pending badge + in-page chime on a *new* pending order ID.
+  // Count-growth missed order #2 when the owner accepted #1 and the
+  // next order landed inside the same poll window (count 1 -> 1).
   const refreshPending = useCallback(async () => {
     try {
       const { data } = await ownerAPI.getSummary();
-      const count = data.summary?.pendingCount ?? 0;
-      if (
-        prevPendingRef.current !== null &&
-        count > prevPendingRef.current &&
-        soundOnRef.current
-      ) {
-        playSoftChime(audioCtxRef);
+      const ids = data.summary?.pendingOrderIds;
+      const count = data.summary?.pendingCount ?? ids?.length ?? 0;
+      if (Array.isArray(ids)) {
+        const seen = seenPendingRef.current;
+        if (seen !== null && ids.some((id) => !seen.has(id)) && soundOnRef.current) {
+          playSoftChime(audioCtxRef);
+        }
+        seenPendingRef.current = new Set(ids);
       }
-      prevPendingRef.current = count;
       setPendingCount(count);
     } catch {
       // Keep last known badge; dashboard pages surface API errors.
