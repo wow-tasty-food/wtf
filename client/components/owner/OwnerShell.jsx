@@ -12,7 +12,8 @@ import { InstallAppMenuItem } from "@/components/pwa/InstallApp";
 const NAV = [
   { href: "/owner", label: "Dashboard", icon: "📊", exact: true },
   { href: "/owner/orders", label: "Orders", icon: "🧾" },
-  { href: "/owner/custom-orders", label: "Custom Orders", icon: "✏️" },
+  // No "Custom Orders" nav tab: the "+ Custom order" button below is
+  // the single custom-order entry (Amit, 2026-12-27 — two was a duplicate).
   { href: "/owner/history", label: "History", icon: "🕘" },
   { href: "/owner/expenses", label: "Expenses", icon: "💸" },
   { href: "/owner/revenue", label: "Revenue", icon: "📈" },
