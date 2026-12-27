@@ -1,5 +1,4 @@
 import Order from "../models/Order.js";
-import MenuItem from "../models/MenuItem.js";
 import { buildOrderItems, generateOrderNumber } from "../services/order.service.js";
 import { ApiError } from "../utils/ApiError.js";
 import { assertOpen } from "../utils/businessHours.js";
@@ -127,28 +126,3 @@ export const cancelOrder = asyncHandler(async (req, res) => {
   res.json({ success: true, order });
 });
 
-export const reorder = asyncHandler(async (req, res) => {
-  const order = await Order.findOne({ _id: req.params.id, customer: req.customer._id }).lean();
-  if (!order) throw new ApiError(404, "Order not found");
-
-  const menuItems = await MenuItem.find({ _id: { $in: order.items.map((i) => i.menuItem) } });
-  const byId = new Map(menuItems.map((m) => [m._id.toString(), m]));
-
-  const cart = [];
-  const unavailable = [];
-  for (const i of order.items) {
-    const m = byId.get(i.menuItem.toString());
-    const v = m?.variants.id(i.variantId);
-    if (!m || !m.isAvailable || m.isDeleted || !v) {
-      unavailable.push({ name: i.name, variantLabel: i.variantLabel });
-      continue;
-    }
-    cart.push({
-      itemId: m._id, variantId: v._id, name: m.name,
-      variantLabel: v.label, price: v.price, qty: i.qty,
-    });
-  }
-
-  const subtotal = cart.reduce((s, i) => s + i.price * i.qty, 0);
-  res.json({ success: true, cart, subtotal, unavailable });
-});

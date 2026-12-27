@@ -5,7 +5,7 @@ more — every item ₹100 or less. Open daily 11 AM – 10 PM IST.
 
 - `client/` — Next.js 16 + React 19 + Tailwind 4 customer app
   (menu with swipeable category rail, cart drawer, checkout, order
-  tracking/reorder/cancel, left profile aside, map address picker)
+  tracking/cancel, left profile aside, map address picker)
 - `server/` — Node + Express + MongoDB APIs in one server: customer
   (email-OTP/Google auth, menu, orders, profile + addresses) and owner
   (settings, order desk, custom orders, menu management) under `/api/owner/*`.

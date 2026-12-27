@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
-import { useCart } from "@/context/CartContext";
 import { orderAPI, profileAPI } from "@/lib/axios";
 import { formatDateTime, formatINR, statusLabel } from "@/lib/format";
 import AddressCard from "./AddressCard";
@@ -22,7 +21,6 @@ import { InstallAppMenuItem } from "@/components/pwa/InstallApp";
 export default function ProfileAside({ onNavigate }) {
   const router = useRouter();
   const { customer, loading, logout, refreshCustomer } = useAuth();
-  const { replaceCart, openCart } = useCart();
   const [orders, setOrders] = useState([]);
   const [error, setError] = useState("");
   const [picker, setPicker] = useState({ open: false, address: null });
@@ -144,21 +142,6 @@ export default function ProfileAside({ onNavigate }) {
     }
   };
 
-  const reorder = async (order) => {
-    try {
-      const { data } = await orderAPI.reorder(order._id);
-      if (data.cart?.length) {
-        replaceCart(data.cart);
-        onNavigate?.();
-        openCart();
-      } else {
-        setError("Those items aren't available right now.");
-      }
-    } catch (err) {
-      setError(err.message);
-    }
-  };
-
   return (
     <div className="flex h-full flex-col overflow-y-auto bg-ink text-cream">
       {/* Identity */}
@@ -257,9 +240,6 @@ export default function ProfileAside({ onNavigate }) {
                 </div>
                 <div className="mt-2 flex items-center gap-3 text-sm font-semibold">
                   <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-xs">{statusLabel(o.status)}</span>
-                  <button type="button" onClick={() => reorder(o)} className="text-amber-glow hover:underline">
-                    ↻ Reorder
-                  </button>
                   <Link href={`/orders/${o._id}`} onClick={onNavigate} className="text-cream/75 hover:text-cream hover:underline">
                     Track
                   </Link>

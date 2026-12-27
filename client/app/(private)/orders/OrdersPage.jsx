@@ -36,7 +36,7 @@ export default function OrdersPage() {
   return (
     <div className="px-4 py-10">
       <h1 className="font-display text-4xl font-extrabold">My orders 📦</h1>
-      <p className="mt-1.5 text-ink/60">Track live orders, reorder favourites in one tap.</p>
+      <p className="mt-1.5 text-ink/60">Track your live orders and view past ones.</p>
       <div className="mt-5"><ErrorText>{error}</ErrorText></div>
 
       {ongoing.length > 0 && (
