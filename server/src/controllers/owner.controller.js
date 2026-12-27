@@ -172,10 +172,13 @@ function kolkataDayRange(date = new Date()) {
 export const ownerSummary = asyncHandler(async (req, res) => {
   const { start, end } = kolkataDayRange();
   const session = await sessionStart();
-  const [today, pendingCount, activeCount, customToday, customCashCollected, customPendingCount] =
+  const [today, pendingOrders, activeCount, customToday, customCashCollected, customPendingCount] =
     await Promise.all([
       Order.find({ createdAt: { $gte: start, $lt: end } }).lean(),
-      Order.countDocuments({ status: "pending", createdAt: { $gte: session } }),
+      // IDs, not just a count: the bell chimes on a *new* pending ID.
+      // Count-only missed order #2 when the owner accepted #1 and a
+      // new order arrived inside the same poll window (1 -> 1).
+      Order.find({ status: "pending", createdAt: { $gte: session } }).select("_id").lean(),
       Order.countDocuments({ status: { $in: IN_PROGRESS }, createdAt: { $gte: session } }),
       CustomOrder.find({ createdAt: { $gte: start, $lt: end } }).lean(),
       // Custom revenue counts only at Cash Collected (not Served), even if
@@ -204,11 +207,12 @@ export const ownerSummary = asyncHandler(async (req, res) => {
         delivered.reduce((s, o) => s + (o.deliveryFee || 0), 0) +
         customCashCollected.reduce((s, o) => s + (o.deliveryFee || 0), 0),
       completedToday: delivered.length + customCashCollected.length,
-      pendingCount,
+      pendingCount: pendingOrders.length,
+      pendingOrderIds: pendingOrders.map((o) => String(o._id)),
       // In-progress (accepted/preparing/out for delivery) this session;
       // activeCount kept as alias for older dashboard builds.
       inProgressCount: activeCount,
-      newCount: pendingCount + activeCount,
+      newCount: pendingOrders.length + activeCount,
       activeCount,
       customPendingCount,
     },
