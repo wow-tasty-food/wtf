@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { ownerAPI } from "@/lib/axios";
 import { formatDateTime } from "@/lib/format";
 import OwnerShell from "@/components/owner/OwnerShell";
+import NotificationSettingsSection from "@/components/owner/NotificationSettingsSection";
 import Spinner from "@/components/ui/Spinner";
 import ErrorText from "@/components/ui/ErrorText";
 import Button from "@/components/ui/Button";
@@ -207,7 +208,7 @@ export default function OwnerSettingsPage() {
   return (
     <OwnerShell
       title="Settings ⚙️"
-      subtitle="Restaurant name, official address, location pin, hours and open/closed."
+      subtitle="Restaurant name, official address, location pin, hours, open/closed and notifications."
     >
       <div className="mt-5"><ErrorText>{error}</ErrorText></div>
 
@@ -249,6 +250,8 @@ export default function OwnerSettingsPage() {
               />
             </button>
           </section>
+
+          <NotificationSettingsSection />
 
           {/* Identity + hours */}
           <section aria-label="Shop details" className="space-y-4 rounded-3xl border border-ink/10 bg-paper p-5">

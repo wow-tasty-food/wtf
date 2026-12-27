@@ -1,22 +1,26 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ownerAPI } from "@/lib/axios";
+import { formatDateTime, formatINR, statusLabel } from "@/lib/format";
 import { usePolling } from "@/lib/usePolling";
+import {
+  PREF_EVENT,
+  ensureNotificationsOn,
+  loadDismissedIds,
+  loadReadIds,
+  notificationsOn,
+  saveDismissedIds,
+  saveReadIds,
+} from "@/lib/ownerNotifications";
 
-// Owner notification bell: Web Push for the locked phone (OS default
-// sound — web push cannot play a custom sound) + the B soft chime
-// in-page while the dashboard is open. Badge = pending orders,
-// refreshed on the same 10s cadence as the dashboard/orders pages.
-
-const SOUND_KEY = "wtf-owner-sound";
-
-function urlBase64ToUint8Array(base64String) {
-  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
-  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
-  const raw = window.atob(base64);
-  return Uint8Array.from([...raw].map((c) => c.charCodeAt(0)));
-}
+// Owner bell: recent new-order notifications only (Amit, 2026-12-27).
+// Enable/disable lives in Settings (default ON) — no controls here.
+// Each entry can be dismissed; that only hides the bell entry, the
+// order itself stays in Orders/History. Badge = unread entries.
+// In-page B soft chime on a new pending order while the page is open;
+// locked phone rings via Web Push (OS default sound).
 
 // B — soft chime: two gentle WebAudio notes, no audio file anywhere.
 function playSoftChime(ctxRef) {
@@ -46,57 +50,19 @@ function playSoftChime(ctxRef) {
 
 export default function OwnerNotificationBell() {
   const [open, setOpen] = useState(false);
-  const [status, setStatus] = useState("checking"); // enabled|disabled|blocked|not-configured|unsupported|checking
-  const [pendingCount, setPendingCount] = useState(0);
-  const [soundOn, setSoundOn] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
-  const [installed, setInstalled] = useState(false);
+  const [notifications, setNotifications] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
   const rootRef = useRef(null);
   const audioCtxRef = useRef(null);
   const seenPendingRef = useRef(null); // null = first load, never chime
-  const soundOnRef = useRef(true);
-
-  const refreshStatus = useCallback(async () => {
-    if (
-      !("serviceWorker" in navigator) ||
-      !("PushManager" in window) ||
-      !("Notification" in window)
-    ) {
-      setStatus("unsupported");
-      return;
-    }
-    if (Notification.permission === "denied") {
-      setStatus("blocked");
-      return;
-    }
-    try {
-      const { data } = await ownerAPI.getPushConfig();
-      if (!data.configured) {
-        setStatus("not-configured");
-        return;
-      }
-      const reg = await navigator.serviceWorker.ready;
-      const sub = await reg.pushManager.getSubscription();
-      setStatus(sub ? "enabled" : "disabled");
-    } catch {
-      setStatus("disabled");
-    }
-  }, []);
+  const dismissedRef = useRef(new Set());
+  const readRef = useRef(null); // null until first load seeds it
 
   useEffect(() => {
-    const stored = window.localStorage.getItem(SOUND_KEY);
-    const on = stored !== "off";
-    soundOnRef.current = on;
-    // Deferred so the first render matches SSR, then syncs preference.
-    const t = setTimeout(() => {
-      setSoundOn(on);
-      setInstalled(
-        window.matchMedia("(display-mode: standalone)").matches ||
-          window.navigator.standalone === true
-      );
-      void refreshStatus();
-    }, 0);
+    dismissedRef.current = loadDismissedIds();
+    readRef.current = loadReadIds();
+    // Default ON: subscribe silently if permission already granted.
+    void ensureNotificationsOn();
     // Unlock WebAudio on the owner's first tap anywhere.
     const unlock = () => {
       const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -106,33 +72,54 @@ export default function OwnerNotificationBell() {
       }
     };
     window.addEventListener("pointerdown", unlock, { once: true });
-    return () => {
-      clearTimeout(t);
-      window.removeEventListener("pointerdown", unlock);
-    };
-  }, [refreshStatus]);
+    return () => window.removeEventListener("pointerdown", unlock);
+  }, []);
 
-  // Pending badge + in-page chime on a *new* pending order ID.
-  // Count-growth missed order #2 when the owner accepted #1 and the
-  // next order landed inside the same poll window (count 1 -> 1).
-  const refreshPending = useCallback(async () => {
-    try {
-      const { data } = await ownerAPI.getSummary();
-      const ids = data.summary?.pendingOrderIds;
-      const count = data.summary?.pendingCount ?? ids?.length ?? 0;
+  const refresh = useCallback(async () => {
+    const [summaryRes, historyRes] = await Promise.allSettled([
+      ownerAPI.getSummary(),
+      ownerAPI.getHistory({ type: "customer", limit: 20, offset: 0 }),
+    ]);
+
+    // Chime on a *new* pending order ID (count-growth missed order #2
+    // when #1 was accepted and #2 landed in the same poll window).
+    if (summaryRes.status === "fulfilled") {
+      const ids = summaryRes.value.data.summary?.pendingOrderIds;
       if (Array.isArray(ids)) {
         const seen = seenPendingRef.current;
-        if (seen !== null && ids.some((id) => !seen.has(id)) && soundOnRef.current) {
+        if (seen !== null && ids.some((id) => !seen.has(id)) && notificationsOn()) {
           playSoftChime(audioCtxRef);
         }
         seenPendingRef.current = new Set(ids);
       }
-      setPendingCount(count);
-    } catch {
-      // Keep last known badge; dashboard pages surface API errors.
+    }
+
+    if (historyRes.status === "fulfilled") {
+      const entries = historyRes.value.data.entries || historyRes.value.data.orders || [];
+      const recent = entries.filter((e) => !dismissedRef.current.has(String(e.id ?? e._id)));
+      // First run ever: old orders start read (only still-pending ones
+      // badge), so the owner doesn't open the app to a huge count.
+      if (readRef.current === null) {
+        readRef.current = new Set(
+          recent.filter((e) => e.status !== "pending").map((e) => String(e.id ?? e._id))
+        );
+        saveReadIds(readRef.current);
+      }
+      setNotifications(recent);
+      setUnreadCount(
+        recent.filter((e) => !readRef.current.has(String(e.id ?? e._id))).length
+      );
     }
   }, []);
-  usePolling(refreshPending, [refreshPending]);
+  usePolling(refresh, [refresh]);
+
+  // Settings toggle flipped in the same tab: nothing to render here,
+  // but re-check so the chime preference is never stale.
+  useEffect(() => {
+    const onPref = () => void refresh();
+    window.addEventListener(PREF_EVENT, onPref);
+    return () => window.removeEventListener(PREF_EVENT, onPref);
+  }, [refresh]);
 
   // Close on outside tap / Escape — on mobile the panel is a
   // full-width sheet, so tapping anywhere else should dismiss it.
@@ -154,108 +141,41 @@ export default function OwnerNotificationBell() {
     };
   }, [open]);
 
-  const enable = async () => {
-    setBusy(true);
-    setMessage("");
-    try {
-      const { data } = await ownerAPI.getPushConfig();
-      if (!data.configured || !data.publicKey) {
-        setStatus("not-configured");
-        setMessage("Server is not configured for push yet (VAPID keys).");
-        return;
-      }
-      const permission = await Notification.requestPermission();
-      if (permission !== "granted") {
-        setStatus(permission === "denied" ? "blocked" : "disabled");
-        setMessage("Notification permission was not granted.");
-        return;
-      }
-      const reg = await navigator.serviceWorker.ready;
-      const sub =
-        (await reg.pushManager.getSubscription()) ||
-        (await reg.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: urlBase64ToUint8Array(data.publicKey),
-        }));
-      const json = sub.toJSON();
-      await ownerAPI.subscribePush({
-        endpoint: json.endpoint,
-        keys: { p256dh: json.keys.p256dh, auth: json.keys.auth },
-      });
-      setStatus("enabled");
-      setMessage("On — new orders will ring on this phone, even locked.");
-    } catch (err) {
-      setMessage(err?.message || "Could not enable notifications.");
-    } finally {
-      setBusy(false);
+  const toggleOpen = () => {
+    const next = !open;
+    setOpen(next);
+    if (next) {
+      // Opening the bell marks what's shown as read; entries stay
+      // listed until dismissed one by one.
+      const read = readRef.current || new Set();
+      notifications.forEach((e) => read.add(String(e.id ?? e._id)));
+      readRef.current = read;
+      saveReadIds(read);
+      setUnreadCount(0);
+      void refresh();
     }
   };
 
-  const disable = async () => {
-    setBusy(true);
-    setMessage("");
-    try {
-      const reg = await navigator.serviceWorker.ready;
-      const sub = await reg.pushManager.getSubscription();
-      if (sub) {
-        await ownerAPI.unsubscribePush({ endpoint: sub.endpoint });
-        await sub.unsubscribe();
-      }
-      setStatus("disabled");
-      setMessage("Off on this phone.");
-    } catch (err) {
-      setMessage(err?.message || "Could not turn notifications off.");
-    } finally {
-      setBusy(false);
-    }
+  const dismiss = (id) => {
+    const key = String(id);
+    dismissedRef.current = new Set(dismissedRef.current).add(key);
+    saveDismissedIds(dismissedRef.current);
+    setNotifications((list) => list.filter((e) => String(e.id ?? e._id) !== key));
   };
-
-  const test = async () => {
-    setBusy(true);
-    setMessage("");
-    try {
-      await ownerAPI.testPush();
-      setMessage("Test sent — lock the phone and check it rings.");
-    } catch (err) {
-      setMessage(err?.message || "Test failed.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const toggleSound = () => {
-    const next = !soundOn;
-    setSoundOn(next);
-    soundOnRef.current = next;
-    window.localStorage.setItem(SOUND_KEY, next ? "on" : "off");
-    if (next) playSoftChime(audioCtxRef);
-  };
-
-  const statusText = {
-    checking: "Checking…",
-    enabled: "✅ On — rings even when the phone is locked",
-    disabled: "Not enabled on this phone yet",
-    blocked: "Blocked in browser settings — allow notifications for this site",
-    "not-configured": "Not configured on the server yet (VAPID keys missing)",
-    unsupported: "This browser does not support push notifications",
-  }[status];
 
   return (
     <div ref={rootRef} className="relative shrink-0">
       <button
         type="button"
-        aria-label={`Notifications${pendingCount ? `, ${pendingCount} pending orders` : ""}`}
+        aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ""}`}
         aria-expanded={open}
-        onClick={() => {
-          setOpen((v) => !v);
-          void refreshStatus();
-        }}
+        onClick={toggleOpen}
         className="relative flex h-11 w-11 items-center justify-center rounded-full bg-white text-xl shadow-sm ring-1 ring-ink/10 transition hover:ring-flame/40"
       >
         <span aria-hidden>🔔</span>
-        {pendingCount > 0 && (
+        {unreadCount > 0 && (
           <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-flame px-1 text-[11px] font-extrabold text-white">
-            {pendingCount}
+            {unreadCount}
           </span>
         )}
       </button>
@@ -267,64 +187,46 @@ export default function OwnerNotificationBell() {
         // Refresh, not at the screen's right edge (Amit, 2026-12-27).
         // sm+: anchored dropdown under the bell, as before.
         <div className="fixed inset-x-4 top-20 z-50 max-h-[calc(100dvh-6rem)] overflow-y-auto rounded-2xl bg-white p-4 text-ink shadow-xl ring-1 ring-ink/10 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:max-h-none sm:w-[min(20rem,90vw)] sm:overflow-visible">
-          <p className="font-display text-lg font-extrabold">Order alerts</p>
-          <p className="mt-1 text-sm text-ink/65">{statusText}</p>
+          <p className="font-display text-lg font-extrabold">Notifications</p>
 
-          {!installed && status !== "unsupported" && (
-            <p className="mt-3 rounded-xl bg-cream px-3 py-2 text-sm text-ink/75">
-              📱 Android: Chrome <strong>⋮ menu → Install app</strong>, then
-              open WTF from the home-screen icon. No file to download.
+          {notifications.length === 0 ? (
+            <p className="mt-2 text-sm text-ink/60">
+              No notifications yet. New orders will show up here.
             </p>
+          ) : (
+            <ul className="mt-2 divide-y divide-ink/10">
+              {notifications.map((entry) => {
+                const id = String(entry.id ?? entry._id);
+                return (
+                  <li key={id} className="flex items-start gap-2 py-2.5">
+                    <Link
+                      href="/owner/orders"
+                      onClick={() => setOpen(false)}
+                      className="min-w-0 flex-1 rounded-lg px-1 py-0.5 hover:bg-cream"
+                    >
+                      <span className="block truncate text-sm font-semibold">
+                        🧾 New order ·{" "}
+                        {entry.items?.map((i) => `${i.name} ×${i.qty}`).join(", ") || "Order"}
+                      </span>
+                      <span className="mt-0.5 block text-xs text-ink/60">
+                        {formatINR(entry.total)} COD · {statusLabel(entry.status)} ·{" "}
+                        {formatDateTime(entry.createdAt)}
+                      </span>
+                    </Link>
+                    <button
+                      type="button"
+                      aria-label="Delete notification"
+                      title="Delete notification (order stays in Orders)"
+                      onClick={() => dismiss(id)}
+                      className="shrink-0 rounded-full px-2 py-1 text-sm font-bold text-ink/45 transition hover:bg-cream hover:text-ink"
+                    >
+                      ✕
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
           )}
-
-          <div className="mt-3 flex flex-wrap gap-2">
-            {status === "disabled" && (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={enable}
-                className="rounded-xl bg-flame px-4 py-2.5 font-bold text-white transition hover:bg-flame-dark disabled:opacity-50"
-              >
-                Enable notifications
-              </button>
-            )}
-            {status === "enabled" && (
-              <>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={test}
-                  className="rounded-xl bg-flame px-4 py-2.5 font-bold text-white transition hover:bg-flame-dark disabled:opacity-50"
-                >
-                  Test notification
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={disable}
-                  className="rounded-xl px-4 py-2.5 font-semibold text-ink/70 ring-1 ring-ink/15 transition hover:bg-cream disabled:opacity-50"
-                >
-                  Turn off
-                </button>
-              </>
-            )}
-          </div>
-
-          <label className="mt-4 flex cursor-pointer items-center justify-between gap-3 border-t border-ink/10 pt-3 text-sm font-semibold">
-            In-page soft chime
-            <input
-              type="checkbox"
-              checked={soundOn}
-              onChange={toggleSound}
-              className="h-5 w-5 accent-[#f04e12]"
-            />
-          </label>
-          <p className="mt-1 text-xs text-ink/55">
-            Locked phone uses the phone&apos;s own notification sound; the
-            soft chime plays while this page is open.
-          </p>
-
-          {message && <p className="mt-3 text-sm font-semibold">{message}</p>}
         </div>
       )}
     </div>
