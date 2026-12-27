@@ -52,6 +52,7 @@ export default function OwnerNotificationBell() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [installed, setInstalled] = useState(false);
+  const rootRef = useRef(null);
   const audioCtxRef = useRef(null);
   const seenPendingRef = useRef(null); // null = first load, never chime
   const soundOnRef = useRef(true);
@@ -132,6 +133,26 @@ export default function OwnerNotificationBell() {
     }
   }, []);
   usePolling(refreshPending, [refreshPending]);
+
+  // Close on outside tap / Escape — on mobile the panel is a
+  // full-width sheet, so tapping anywhere else should dismiss it.
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (e) => {
+      if (rootRef.current && !rootRef.current.contains(e.target)) {
+        setOpen(false);
+      }
+    };
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
 
   const enable = async () => {
     setBusy(true);
@@ -220,7 +241,7 @@ export default function OwnerNotificationBell() {
   }[status];
 
   return (
-    <div className="relative shrink-0">
+    <div ref={rootRef} className="relative shrink-0">
       <button
         type="button"
         aria-label={`Notifications${pendingCount ? `, ${pendingCount} pending orders` : ""}`}
@@ -240,7 +261,12 @@ export default function OwnerNotificationBell() {
       </button>
 
       {open && (
-        <div className="absolute right-0 z-40 mt-2 w-[min(20rem,90vw)] rounded-2xl bg-white p-4 text-ink shadow-xl ring-1 ring-ink/10">
+        // Mobile: viewport-anchored sheet (1rem margins, below the
+        // sticky header). Anchoring to the bell clipped the panel off
+        // the left edge — on Dashboard the bell sits mid-row beside
+        // Refresh, not at the screen's right edge (Amit, 2026-12-27).
+        // sm+: anchored dropdown under the bell, as before.
+        <div className="fixed inset-x-4 top-20 z-50 max-h-[calc(100dvh-6rem)] overflow-y-auto rounded-2xl bg-white p-4 text-ink shadow-xl ring-1 ring-ink/10 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:max-h-none sm:w-[min(20rem,90vw)] sm:overflow-visible">
           <p className="font-display text-lg font-extrabold">Order alerts</p>
           <p className="mt-1 text-sm text-ink/65">{statusText}</p>
 
