@@ -146,7 +146,6 @@ export const ownerAPI = {
   getPushConfig: () => api.get("/owner/push/config"),
   subscribePush: (data) => api.post("/owner/push/subscribe", data),
   unsubscribePush: (data) => api.post("/owner/push/unsubscribe", data),
-  testPush: () => api.post("/owner/push/test"),
 
   createCustomOrder: (data) => api.post("/owner/custom-orders", data),
 
