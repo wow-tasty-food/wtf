@@ -39,7 +39,7 @@ export default function Navbar() {
     : "Set your address";
 
   const linkClass = (href) =>
-    `rounded-full px-3.5 py-2 font-semibold transition ${
+    `whitespace-nowrap rounded-full px-3.5 py-2 font-semibold transition ${
       pathname === href ? "bg-ink text-cream" : "text-ink/75 hover:bg-ink/5 hover:text-ink"
     }`;
 
@@ -48,13 +48,17 @@ export default function Navbar() {
       {/* Owner: top-left identity only (logo, shop name, Open/Closed) —
           no top nav links; left aside/sidebar is the nav
           (Amit, 2026-12-22). */}
+      {/* Header controls scale down below 430px: at full size the
+          burger + brand + cart + Login row needs ~422px, which widened
+          the whole page on phones and let it scroll sideways with the
+          hero shifted left (Amit's screenshot, 2026-12-27). */}
       <header className="sticky top-0 z-50 border-b border-ink/10 bg-cream/90 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-4 sm:h-[72px] sm:gap-3">
+        <div className="mx-auto flex h-16 max-w-7xl items-center gap-1 px-2 min-[390px]:gap-1.5 min-[390px]:px-3 min-[430px]:gap-2 min-[430px]:px-4 sm:h-[72px] sm:gap-3">
           <button
             type="button"
             onClick={() => setAsideOpen(true)}
             aria-label="Open profile panel"
-            className={`grid h-11 w-11 shrink-0 place-items-center rounded-full border-2 border-ink/15 bg-paper text-lg hover:border-flame ${
+            className={`grid h-[34px] w-[34px] shrink-0 place-items-center rounded-full border-2 border-ink/15 bg-paper text-base hover:border-flame min-[390px]:h-10 min-[390px]:w-10 min-[430px]:h-11 min-[430px]:w-11 min-[430px]:text-lg ${
               // Desktop owner mode: left sticky sidebar is the only nav —
               // no profile aside (Amit, 2026-12-22). Mobile keeps it.
               isOwner ? "lg:hidden" : ""
@@ -63,13 +67,13 @@ export default function Navbar() {
             {shownCustomer ? shownCustomer.firstName?.[0]?.toUpperCase() : "☰"}
           </button>
 
-          <Link href={isOwner ? "/owner" : "/"} className="flex shrink-0 items-center gap-2">
-            <span className="grid h-11 w-11 place-items-center rounded-2xl bg-flame font-display text-sm font-extrabold text-white shadow-[0_8px_18px_-8px_rgba(240,78,18,0.9)]">
+          <Link href={isOwner ? "/owner" : "/"} className="flex min-w-0 items-center gap-1.5 min-[390px]:gap-2">
+            <span className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-xl bg-flame font-display text-xs font-extrabold text-white shadow-[0_8px_18px_-8px_rgba(240,78,18,0.9)] min-[390px]:h-10 min-[390px]:w-10 min-[430px]:h-11 min-[430px]:w-11 min-[430px]:rounded-2xl min-[430px]:text-sm">
               WTF
             </span>
-            <span className="leading-tight">
-              <span className="block font-display text-lg font-extrabold">Wow Tasty Food</span>
-              <span className={`block text-xs font-bold ${open ? "text-leaf" : "text-red-600"}`}>
+            <span className="min-w-0 leading-tight">
+              <span className="block truncate whitespace-nowrap font-display text-sm font-extrabold min-[390px]:text-base min-[430px]:text-lg">Wow Tasty Food</span>
+              <span className={`block truncate whitespace-nowrap text-[11px] font-bold min-[430px]:text-xs ${open ? "text-leaf" : "text-red-600"}`}>
                 {open ? `● Open · till ${closeLabel}` : `○ Closed · opens ${openLabel}`}
               </span>
             </span>
@@ -79,7 +83,7 @@ export default function Navbar() {
           <button
             type="button"
             onClick={() => (shownCustomer ? setPickerOpen(true) : setAsideOpen(true))}
-            className="ml-1 hidden min-w-0 items-center gap-1.5 rounded-full px-3 py-2 text-left hover:bg-ink/5 md:flex"
+            className="ml-1 hidden min-w-0 items-center gap-1.5 rounded-full px-3 py-2 text-left hover:bg-ink/5 lg:flex"
             aria-label="Change delivery address"
           >
             <span aria-hidden>📍</span>
@@ -108,7 +112,7 @@ export default function Navbar() {
             type="button"
             onClick={openCart}
             aria-label={`Open cart, ${mounted ? totalItems : 0} items`}
-            className="relative ml-auto grid h-11 w-11 shrink-0 place-items-center rounded-full bg-ink text-lg text-cream transition hover:bg-coal sm:ml-2"
+            className="relative ml-auto grid h-[34px] w-[34px] shrink-0 place-items-center rounded-full bg-ink text-base text-cream transition hover:bg-coal min-[390px]:h-10 min-[390px]:w-10 min-[430px]:h-11 min-[430px]:w-11 min-[430px]:text-lg sm:ml-2"
           >
             🛒
             {mounted && totalItems > 0 && (
@@ -122,7 +126,7 @@ export default function Navbar() {
           {(!mounted || loading) && (
             <span
               aria-hidden
-              className="invisible shrink-0 rounded-full bg-flame px-4 py-2.5 font-bold text-white"
+              className="invisible shrink-0 rounded-full bg-flame px-2.5 py-2 text-sm font-bold text-white min-[390px]:px-3.5 min-[430px]:px-4 min-[430px]:py-2.5 min-[430px]:text-base"
             >
               Login
             </span>
@@ -130,7 +134,7 @@ export default function Navbar() {
           {mounted && !loading && !customer && (
             <Link
               href="/auth"
-              className="shrink-0 rounded-full bg-flame px-4 py-2.5 font-bold text-white shadow-[0_8px_18px_-8px_rgba(240,78,18,0.9)] hover:bg-flame-dark"
+              className="shrink-0 rounded-full bg-flame px-2.5 py-2 text-sm font-bold text-white shadow-[0_8px_18px_-8px_rgba(240,78,18,0.9)] hover:bg-flame-dark min-[390px]:px-3.5 min-[430px]:px-4 min-[430px]:py-2.5 min-[430px]:text-base"
             >
               Login
             </Link>
