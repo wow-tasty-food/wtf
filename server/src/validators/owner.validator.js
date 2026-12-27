@@ -18,6 +18,17 @@ export const settingsSchema = z
   .refine(
     (v) => v.openHour === undefined || v.closeHour === undefined || v.closeHour > v.openHour,
     { message: "closeHour must be after openHour" }
+  )
+  // Purpose is required while a discount is live (marquee shows it):
+  // percent > 0 with an explicitly empty/whitespace purpose is rejected.
+  // Partial patches that omit purpose are checked against saved settings
+  // in the controller.
+  .refine(
+    (v) =>
+      !(v.discountPercent > 0) ||
+      v.discountPurpose === undefined ||
+      v.discountPurpose.trim().length > 0,
+    { message: "Discount purpose is required when discount is on", path: ["discountPurpose"] }
   );
 
 export const orderStatusSchema = z.object({

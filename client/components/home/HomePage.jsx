@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import MenuSection from "@/components/menu/MenuSection";
 import { useDiscount, useShopHours } from "@/lib/useOpenNow";
@@ -15,6 +16,34 @@ const marqueeItems = (percent) => [
   "__HOURS__",
 ];
 
+// A marquee loop translates the track by -50%, so the track must be two
+// identical halves AND each half must be wider than the screen — otherwise
+// a blank gap scrolls in from the right before the loop restarts. Duration
+// is set from the measured half-width so every marquee moves at the same
+// px/second no matter how short/long its text is (a fixed duration made
+// the short discount text crawl at half the speed of the offer marquee).
+const MARQUEE_SPEED_PX_PER_SEC = 80;
+
+function useMarqueeTrack(deps) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const track = ref.current;
+    if (!track) return undefined;
+    const fit = () => {
+      const half = track.scrollWidth / 2;
+      if (half > 0) {
+        track.style.animationDuration = `${half / MARQUEE_SPEED_PX_PER_SEC}s`;
+      }
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(track);
+    return () => observer.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
+  return ref;
+}
+
 export default function HomePage() {
   const { open, openLabel, closeLabel, rangeLabel } = useShopHours();
   const { percent, purpose } = useDiscount();
@@ -22,13 +51,15 @@ export default function HomePage() {
   const discountText = percent > 0
     ? `🎉 ${percent}% OFF${purpose ? ` — ${purpose}` : ""} 🎉`
     : "";
+  const offerTrackRef = useMarqueeTrack([percent, rangeLabel]);
+  const discountTrackRef = useMarqueeTrack([discountText]);
 
   return (
     <>
       {/* Offer marquee */}
       <div className="overflow-hidden bg-ink py-2 text-cream" aria-hidden>
-        <div className="animate-marquee flex w-max gap-8 pr-8 font-display text-sm font-bold uppercase tracking-wide">
-          {[...marquee, ...marquee].map((text, i) => (
+        <div ref={offerTrackRef} className="animate-marquee flex w-max gap-8 pr-8 font-display text-sm font-bold uppercase tracking-wide">
+          {[...marquee, ...marquee, ...marquee, ...marquee].map((text, i) => (
             <span key={i} className="flex items-center gap-8">
               {text === "__HOURS__" ? `Open ${rangeLabel}` : text} <span className="text-amber-glow">✦</span>
             </span>
@@ -39,8 +70,10 @@ export default function HomePage() {
       {/* Discount marquee — only while a discount is live */}
       {percent > 0 && (
         <div className="overflow-hidden bg-flame py-2 text-white" aria-label={discountText}>
-          <div className="animate-marquee flex w-max gap-8 pr-8 font-display text-sm font-bold uppercase tracking-wide" aria-hidden>
-            {Array.from({ length: 8 }, (_, i) => (
+          <div ref={discountTrackRef} className="animate-marquee flex w-max gap-8 pr-8 font-display text-sm font-bold uppercase tracking-wide" aria-hidden>
+            {/* 24 copies: each loop half stays wider than wide desktop
+                screens even with short text like "🎉 20% OFF 🎉" */}
+            {Array.from({ length: 24 }, (_, i) => (
               <span key={i} className="flex items-center gap-8">
                 {discountText} <span>✦</span>
               </span>

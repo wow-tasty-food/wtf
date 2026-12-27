@@ -24,6 +24,18 @@ export const patchSettings = asyncHandler(async (req, res) => {
   if (merged.closeHour <= merged.openHour) {
     throw new ApiError(400, "closeHour must be after openHour");
   }
+  // Purpose required while discount is on. Only enforced when the patch
+  // touches discount fields, so unrelated settings saves aren't blocked
+  // by a legacy discount saved before this rule.
+  const touchesDiscount =
+    req.body.discountPercent !== undefined || req.body.discountPurpose !== undefined;
+  if (
+    touchesDiscount &&
+    merged.discountPercent > 0 &&
+    !String(merged.discountPurpose || "").trim()
+  ) {
+    throw new ApiError(400, "Discount purpose is required when discount is on");
+  }
   const settings = await updateShopSettings(req.body);
   res.json({ success: true, settings });
 });

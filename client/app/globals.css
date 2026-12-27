@@ -57,7 +57,14 @@ body {
   to { transform: translateX(-50%); }
 }
 .animate-marquee {
+  /* Fallback only — HomePage sets duration from measured track width so
+     both marquees scroll at the same px/second. */
   animation: marquee 22s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee {
+    animation: none;
+  }
 }
 
 @keyframes pop-in {
