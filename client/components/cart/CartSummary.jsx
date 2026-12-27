@@ -2,6 +2,7 @@
 
 import { useCart } from "@/context/CartContext";
 import { formatINR, formatKm, FREE_RADIUS_KM, DELIVERY_PER_KM } from "@/lib/format";
+import { useDiscount } from "@/lib/useOpenNow";
 
 /**
  * Bill details. Delivery is distance-based (free within 1.5 km of the
@@ -10,6 +11,7 @@ import { formatINR, formatKm, FREE_RADIUS_KM, DELIVERY_PER_KM } from "@/lib/form
  */
 export default function CartSummary({ distanceKm = null, deliveryFee: feeProp, total: totalProp }) {
   const cart = useCart();
+  const { percent, purpose } = useDiscount();
   const { subtotal, discount, totalItems } = cart;
   const deliveryFee = feeProp !== undefined ? feeProp : cart.deliveryFee;
   const total = totalProp !== undefined ? totalProp : cart.total;
@@ -42,7 +44,7 @@ export default function CartSummary({ distanceKm = null, deliveryFee: feeProp, t
         </div>
         {discount > 0 && (
           <div className="flex justify-between text-leaf">
-            <dt>Discount</dt>
+            <dt>Discount{percent > 0 ? ` (${percent}%${purpose ? ` · ${purpose}` : ""})` : ""}</dt>
             <dd className="font-semibold">−{formatINR(discount)}</dd>
           </div>
         )}
@@ -55,9 +57,11 @@ export default function CartSummary({ distanceKm = null, deliveryFee: feeProp, t
       <p className="mt-4 text-sm text-ink/60">
         💵 Cash on delivery — pay when your food arrives.
       </p>
-      <p className="mt-2 rounded-xl bg-orange-50 px-3 py-2 text-sm text-ink/65">
-        🎟️ Offers &amp; coupons are coming soon.
-      </p>
+      {discount === 0 && (
+        <p className="mt-2 rounded-xl bg-orange-50 px-3 py-2 text-sm text-ink/65">
+          🎟️ Offers &amp; coupons are coming soon.
+        </p>
+      )}
     </div>
   );
 }

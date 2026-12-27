@@ -2,33 +2,52 @@
 
 import Link from "next/link";
 import MenuSection from "@/components/menu/MenuSection";
-import { useShopHours } from "@/lib/useOpenNow";
+import { useDiscount, useShopHours } from "@/lib/useOpenNow";
+import { discountedPrice } from "@/lib/format";
 
-const MARQUEE = [
+const marqueeItems = (percent) => [
   "Everything ₹100 or less",
   "Free delivery within 1.5 km",
   "Cash on delivery",
-  "Steam momo ₹50",
-  "Chicken roll ₹60",
-  "Cold coffee ₹50",
+  `Steam momo ₹${discountedPrice(50, percent)}`,
+  `Chicken roll ₹${discountedPrice(60, percent)}`,
+  `Cold coffee ₹${discountedPrice(50, percent)}`,
   "__HOURS__",
 ];
 
 export default function HomePage() {
   const { open, openLabel, closeLabel, rangeLabel } = useShopHours();
+  const { percent, purpose } = useDiscount();
+  const marquee = marqueeItems(percent);
+  const discountText = percent > 0
+    ? `🎉 ${percent}% OFF${purpose ? ` — ${purpose}` : ""} 🎉`
+    : "";
 
   return (
     <>
       {/* Offer marquee */}
       <div className="overflow-hidden bg-ink py-2 text-cream" aria-hidden>
         <div className="animate-marquee flex w-max gap-8 pr-8 font-display text-sm font-bold uppercase tracking-wide">
-          {[...MARQUEE, ...MARQUEE].map((text, i) => (
+          {[...marquee, ...marquee].map((text, i) => (
             <span key={i} className="flex items-center gap-8">
               {text === "__HOURS__" ? `Open ${rangeLabel}` : text} <span className="text-amber-glow">✦</span>
             </span>
           ))}
         </div>
       </div>
+
+      {/* Discount marquee — only while a discount is live */}
+      {percent > 0 && (
+        <div className="overflow-hidden bg-flame py-2 text-white" aria-label={discountText}>
+          <div className="animate-marquee flex w-max gap-8 pr-8 font-display text-sm font-bold uppercase tracking-wide" aria-hidden>
+            {Array.from({ length: 8 }, (_, i) => (
+              <span key={i} className="flex items-center gap-8">
+                {discountText} <span>✦</span>
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Hero */}
       <section className="relative overflow-hidden bg-ink text-cream">
@@ -88,10 +107,10 @@ export default function HomePage() {
           <div className="relative mx-auto hidden w-full max-w-md lg:block" aria-hidden>
             <div className="grid grid-cols-2 gap-4">
               {[
-                ["🥟", "Steam Momo", "₹50", "from-rose-500 to-orange-400"],
-                ["🌯", "Chicken Roll", "₹60", "from-red-600 to-orange-400"],
-                ["🍜", "Egg Chicken Noodles", "₹100", "from-orange-600 to-amber-400"],
-                ["☕", "Cold Coffee", "₹50", "from-amber-700 to-yellow-500"],
+                ["🥟", "Steam Momo", 50, "from-rose-500 to-orange-400"],
+                ["🌯", "Chicken Roll", 60, "from-red-600 to-orange-400"],
+                ["🍜", "Egg Chicken Noodles", 100, "from-orange-600 to-amber-400"],
+                ["☕", "Cold Coffee", 50, "from-amber-700 to-yellow-500"],
               ].map(([emoji, name, price, gradient], i) => (
                 <div
                   key={name}
@@ -99,7 +118,13 @@ export default function HomePage() {
                 >
                   <span className="text-6xl drop-shadow-lg">{emoji}</span>
                   <p className="mt-3 font-display font-extrabold leading-tight">{name}</p>
-                  <p className="font-bold text-white/85">{price}</p>
+                  <p className="font-bold text-white/85">
+                    ₹{discountedPrice(price, percent)}
+                    {percent > 0 && (
+                      <> <s className="text-white/60">₹{price}</s>{" "}
+                      <span className="text-green-200">{percent}% off</span></>
+                    )}
+                  </p>
                 </div>
               ))}
             </div>

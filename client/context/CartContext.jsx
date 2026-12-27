@@ -8,7 +8,8 @@ import {
   useMemo,
   useState,
 } from "react";
-import { calculateBill } from "@/lib/format";
+import { calculateBill, discountForItems } from "@/lib/format";
+import { useDiscount } from "@/lib/useOpenNow";
 
 const CartContext = createContext(null);
 const STORAGE_KEY = "wtf-cart";
@@ -89,9 +90,14 @@ export function CartProvider({ children }) {
     [items]
   );
 
+  const { percent: discountPercent } = useDiscount();
   const totalItems = items.reduce((sum, i) => sum + i.qty, 0);
   const subtotal = items.reduce((sum, i) => sum + i.price * i.qty, 0);
-  const bill = useMemo(() => calculateBill(subtotal), [subtotal]);
+  const discount = discountForItems(items, discountPercent);
+  const bill = useMemo(
+    () => calculateBill(subtotal, null, {}, discount),
+    [subtotal, discount]
+  );
 
   const value = {
     items,

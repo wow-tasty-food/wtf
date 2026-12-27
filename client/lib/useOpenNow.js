@@ -8,6 +8,7 @@ import { configAPI } from "./axios";
 // GET /api/config; until it loads we fall back to 11 AM–10 PM IST.
 // Server enforces the same rules on order creation regardless.
 let shop = null;
+let discount = { percent: 0, purpose: "" };
 let fetching = false;
 const listeners = new Set();
 
@@ -22,6 +23,10 @@ function refreshShop() {
     .getConfig()
     .then(({ data }) => {
       shop = data.shop || null;
+      discount = {
+        percent: Number.isInteger(data.discount?.percent) ? data.discount.percent : 0,
+        purpose: data.discount?.purpose || "",
+      };
       notify();
     })
     .catch(() => {})
@@ -79,4 +84,21 @@ const serverHours = {
 /** Live shop hours from settings: { open, openHour, closeHour, openLabel, closeLabel, rangeLabel } */
 export function useShopHours() {
   return useSyncExternalStore(subscribe, hoursSnapshot, () => serverHours);
+}
+
+let cachedDiscount = null;
+let cachedDiscountKey = "";
+function discountSnapshot() {
+  const key = `${discount.percent}|${discount.purpose}`;
+  if (key !== cachedDiscountKey) {
+    cachedDiscountKey = key;
+    cachedDiscount = { ...discount };
+  }
+  return cachedDiscount;
+}
+const serverDiscount = { percent: 0, purpose: "" };
+
+/** Live shop-wide discount from settings: { percent, purpose } (0 = off). */
+export function useDiscount() {
+  return useSyncExternalStore(subscribe, discountSnapshot, () => serverDiscount);
 }

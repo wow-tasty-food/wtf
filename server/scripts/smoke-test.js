@@ -23,7 +23,7 @@ const { default: Order } = await import("../src/models/Order.js");
 const { menuData } = await import("../src/data/menu.data.js");
 const { signCustomerToken } = await import("../src/services/token.service.js");
 const { isOpenAt, assertOpen } = await import("../src/utils/businessHours.js");
-const { calculateBill, deliveryFeeForDistance, getShopLocation, haversineKm } =
+const { calculateBill, deliveryFeeForDistance, discountedPrice, getShopLocation, haversineKm } =
   await import("../src/utils/pricing.js");
 const { default: Otp } = await import("../src/models/Otp.js");
 const { default: ShopSettings } = await import("../src/models/ShopSettings.js");
@@ -305,6 +305,13 @@ try {
     });
     assert.deepEqual(calculateBill(150, 3), {
       distanceKm: 3, deliveryFee: 48, discount: 0, total: 198,
+    });
+    // Discount: nearest-rupee unit price; fee never discounted.
+    assert.equal(discountedPrice(50, 20), 40);
+    assert.equal(discountedPrice(55, 10), 50); // 49.5 rounds up
+    assert.equal(discountedPrice(50, 0), 50);
+    assert.deepEqual(calculateBill(150, 3, 30), {
+      distanceKm: 3, deliveryFee: 48, discount: 30, total: 168,
     });
     // ~1 km north of the shop, and Salt Lake Sector V (~5.69 km → ₹91)
     const shop = getShopLocation();
@@ -662,6 +669,86 @@ try {
   });
   await call("PATCH", "/owner/settings", {
     token: ownerToken, body: { address: "Esplanade, Kolkata (placeholder)", lat: 22.5726, lng: 88.3639 },
+  });
+
+  // Shop-wide discount: owner sets %, purpose; server prices orders.
+  console.log("Discount (settings, config, order math, tamper, snapshot)");
+  const badPct = await call("PATCH", "/owner/settings", {
+    token: ownerToken, body: { discountPercent: 95 },
+  });
+  const fracPct = await call("PATCH", "/owner/settings", {
+    token: ownerToken, body: { discountPercent: 10.5 },
+  });
+  const longPurpose = await call("PATCH", "/owner/settings", {
+    token: ownerToken, body: { discountPurpose: "x".repeat(61) },
+  });
+  const extraField = await call("PATCH", "/owner/settings", {
+    token: ownerToken, body: { discountPercent: 20, hacker: true },
+  });
+  const custDiscount = await call("PATCH", "/owner/settings", {
+    token, body: { discountPercent: 50 },
+  });
+  check("discount validation: >90, fractional, long purpose, extra field, non-owner rejected", () => {
+    assert.equal(badPct.status, 400);
+    assert.equal(fracPct.status, 400);
+    assert.equal(longPurpose.status, 400);
+    assert.equal(extraField.status, 400);
+    assert.equal(custDiscount.status, 403);
+  });
+  // Widen hours for this block so order checks run at any time of day.
+  const discountPatch = await call("PATCH", "/owner/settings", {
+    token: ownerToken,
+    body: { discountPercent: 20, discountPurpose: "  Eid special  ", openHour: 0, closeHour: 24 },
+  });
+  const configDiscount = await call("GET", "/config");
+  check("public config exposes discount percent + trimmed purpose", () => {
+    assert.equal(discountPatch.status, 200, JSON.stringify(discountPatch.data));
+    assert.equal(discountPatch.data.settings.discountPercent, 20);
+    assert.deepEqual(configDiscount.data.discount, { percent: 20, purpose: "Eid special" });
+  });
+  // Client tries to tamper price/discount/total — all must be ignored.
+  // Steam Momo ₹50 x2 -> ₹40 each, Cold Coffee ₹50 -> ₹40: 150-30=120.
+  const discountOrder = await call("POST", "/orders", {
+    token,
+    body: {
+      ...orderBody, discount: 999, discountPercent: 90, total: 1, subtotal: 1,
+      items: orderBody.items.map((i) => ({ ...i, price: 1 })),
+    },
+  });
+  check("discount order: server math 150-30=120, client tamper ignored, snapshot stored", () => {
+    assert.equal(discountOrder.status, 201, JSON.stringify(discountOrder.data));
+    const o = discountOrder.data.order;
+    assert.equal(o.subtotal, 150);
+    assert.equal(o.originalSubtotal, 150);
+    assert.equal(o.discount, 30);
+    assert.equal(o.discountPercent, 20);
+    assert.equal(o.discountPurpose, "Eid special");
+    assert.equal(o.deliveryFee, 0);
+    assert.equal(o.total, 120);
+    assert.ok(o.items.every((i) => i.price === 50), "item prices from DB menu");
+  });
+  const discountOrderId = discountOrder.data.order._id;
+  await call("PATCH", "/owner/settings", {
+    token: ownerToken, body: { discountPercent: 0, discountPurpose: "" },
+  });
+  const configOff = await call("GET", "/config");
+  const snapshotOrder = await call("GET", `/orders/${discountOrderId}`, { token });
+  const normalOrder = await call("POST", "/orders", { token, body: orderBody });
+  check("0% = normal pricing; earlier order snapshot unchanged after setting change", () => {
+    assert.deepEqual(configOff.data.discount, { percent: 0, purpose: "" });
+    assert.equal(snapshotOrder.data.order.discount, 30);
+    assert.equal(snapshotOrder.data.order.discountPercent, 20);
+    assert.equal(snapshotOrder.data.order.total, 120);
+    assert.equal(normalOrder.status, 201, JSON.stringify(normalOrder.data));
+    assert.equal(normalOrder.data.order.discount, 0);
+    assert.equal(normalOrder.data.order.discountPercent, 0);
+    assert.equal(normalOrder.data.order.total, 150);
+  });
+  // Clean up so later checks see the usual shop: cancel both, restore hours.
+  await call("PATCH", `/orders/${discountOrderId}/cancel`, { token });
+  await call("PATCH", `/orders/${normalOrder.data.order._id}/cancel`, { token });
+  await call("PATCH", "/owner/settings", {
+    token: ownerToken, body: { openHour: 11, closeHour: 22 },
   });
 
   // Menu management

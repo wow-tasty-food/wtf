@@ -75,7 +75,7 @@ export default function OrderDetailsPage({ params }) {
                 </div>
                 {order.discount > 0 && (
                   <div className="flex justify-between text-leaf">
-                    <dt>Discount</dt>
+                    <dt>Discount ({order.discountPercent}%{order.discountPurpose ? ` · ${order.discountPurpose}` : ""})</dt>
                     <dd className="font-semibold">−{formatINR(order.discount)}</dd>
                   </div>
                 )}

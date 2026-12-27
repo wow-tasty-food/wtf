@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ownerAPI } from "@/lib/axios";
 import { addressLine, formatDateTime, formatINR, statusLabel } from "@/lib/format";
+import Price from "@/components/ui/Price";
 import Button from "@/components/ui/Button";
 import ErrorText from "@/components/ui/ErrorText";
 import TrackingStepper from "@/components/owner/TrackingStepper";
@@ -157,7 +158,7 @@ export default function OwnerOrderCard({ order, onChanged }) {
                 {i.variantLabel ? `(${i.variantLabel}) ` : ""}× {i.qty}
               </span>
             </span>
-            <span className="font-semibold">{formatINR(i.price * i.qty)}</span>
+            <Price price={i.price} qty={i.qty} percent={order.discountPercent || 0} className="font-semibold" />
           </li>
         ))}
       </ul>
@@ -166,6 +167,12 @@ export default function OwnerOrderCard({ order, onChanged }) {
           <dt>Subtotal</dt>
           <dd>{formatINR(order.subtotal)}</dd>
         </div>
+        {order.discount > 0 && (
+          <div className="flex justify-between font-semibold text-leaf">
+            <dt>Discount ({order.discountPercent}%{order.discountPurpose ? ` · ${order.discountPurpose}` : ""})</dt>
+            <dd>−{formatINR(order.discount)}</dd>
+          </div>
+        )}
         <div className="flex justify-between">
           <dt>Delivery fee</dt>
           <dd>{order.deliveryFee > 0 ? formatINR(order.deliveryFee) : "Free"}</dd>

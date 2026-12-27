@@ -1,5 +1,6 @@
 import MenuItem from "../models/MenuItem.js";
 import { ApiError } from "../utils/ApiError.js";
+import { discountedPrice } from "../utils/pricing.js";
 import {
   MAX_ORDER_LINES,
   MAX_QTY_PER_LINE,
@@ -7,7 +8,9 @@ import {
   MAX_ORDER_SUBTOTAL,
 } from "../utils/orderLimits.js";
 
-export async function buildOrderItems(cartItems) {
+// Prices always come from the DB menu; discountPercent comes from
+// owner Settings. Nothing price-like is ever read from the client.
+export async function buildOrderItems(cartItems, discountPercent = 0) {
   // Merge duplicate item+variant lines before applying caps, so splitting
   // one item across many lines cannot bypass quantity limits.
   const merged = new Map();
@@ -59,7 +62,10 @@ export async function buildOrderItems(cartItems) {
       `Order value is capped at ₹${MAX_ORDER_SUBTOTAL} online — please call the shop for bulk orders`
     );
   }
-  return { items, subtotal };
+  // Per-unit rounding (nearest ₹), summed — matches client display.
+  const discountedSubtotal = items.reduce(
+    (sum, i) => sum + discountedPrice(i.price, discountPercent) * i.qty, 0);
+  return { items, subtotal, discount: subtotal - discountedSubtotal, discountedSubtotal };
 }
 
 export function generateOrderNumber() {

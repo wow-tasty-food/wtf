@@ -1,7 +1,8 @@
 "use client";
 
 import { useCart } from "@/context/CartContext";
-import { categoryMeta, formatINR } from "@/lib/format";
+import { categoryMeta } from "@/lib/format";
+import Price from "@/components/ui/Price";
 import QtyStepper from "@/components/ui/QtyStepper";
 import VegDot from "@/components/ui/VegDot";
 
@@ -19,7 +20,7 @@ export default function CartItemRow({ item }) {
           <span className="truncate">{item.name}</span>
         </p>
         <p className="text-sm text-ink/55">
-          {item.variantLabel} · {formatINR(item.price)}
+          {item.variantLabel} · <Price price={item.price} />
         </p>
         <button
           type="button"
@@ -31,7 +32,7 @@ export default function CartItemRow({ item }) {
       </div>
       <div className="flex flex-col items-end gap-1.5">
         <QtyStepper small qty={item.qty} onChange={(q) => updateQuantity(item.itemId, item.variantId, q)} />
-        <span className="font-bold">{formatINR(item.price * item.qty)}</span>
+        <Price price={item.price} qty={item.qty} className="font-bold" />
       </div>
     </div>
   );

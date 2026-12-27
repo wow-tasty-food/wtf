@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { orderAPI } from "@/lib/axios";
 import { formatDateTime, formatINR, statusLabel } from "@/lib/format";
+import Price from "@/components/ui/Price";
 import StatusTimeline from "./StatusTimeline";
 import Button from "@/components/ui/Button";
 import ErrorText from "@/components/ui/ErrorText";
@@ -60,7 +61,7 @@ export default function OrderCard({ order, onChanged, compact = false }) {
             <span>
               {i.name} <span className="text-ink/50">({i.variantLabel}) × {i.qty}</span>
             </span>
-            <span className="font-semibold">{formatINR(i.price * i.qty)}</span>
+            <Price price={i.price} qty={i.qty} percent={order.discountPercent || 0} className="font-semibold" />
           </li>
         ))}
       </ul>
@@ -68,6 +69,11 @@ export default function OrderCard({ order, onChanged, compact = false }) {
       <div className="mt-3 flex flex-wrap justify-between gap-2 border-t border-dashed border-ink/15 pt-3 text-sm">
         <span className="text-ink/60">
           Cash on delivery
+          {order.discount > 0 && (
+            <> · <span className="font-semibold text-leaf">
+              {order.discountPercent}% off{order.discountPurpose ? ` (${order.discountPurpose})` : ""} −{formatINR(order.discount)}
+            </span></>
+          )}
           {order.deliveryFee > 0 && <> · delivery {formatINR(order.deliveryFee)}</>}
           {order.deliveryFee === 0 && <> · free delivery</>}
         </span>
