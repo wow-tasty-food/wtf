@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ownerAPI } from "@/lib/axios";
+import { usePolling } from "@/lib/usePolling";
 import OwnerShell from "@/components/owner/OwnerShell";
 import OwnerOrderCard from "@/components/owner/OwnerOrderCard";
 import Spinner from "@/components/ui/Spinner";
@@ -59,18 +60,11 @@ export default function OwnerOrdersPage() {
 
   useEffect(() => {
     tabRef.current = tab;
-    let cancelled = false;
-    const run = async () => {
-      if (!cancelled) await load(tab);
-    };
-    run();
-    // Poll the visible tab so new orders appear without a manual refresh.
-    const t = setInterval(run, 30_000);
-    return () => {
-      cancelled = true;
-      clearInterval(t);
-    };
-  }, [tab, load]);
+  }, [tab]);
+
+  // Poll the visible tab every 10s so new orders appear without a
+  // manual refresh.
+  usePolling(() => load(tab), [tab, load]);
 
   const switchTab = (key) => {
     if (key === tab) return;

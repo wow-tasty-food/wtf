@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { use, useCallback, useEffect, useState } from "react";
+import { use, useCallback, useState } from "react";
 import { orderAPI } from "@/lib/axios";
+import { usePolling } from "@/lib/usePolling";
 import { addressLine, formatDateTime, formatINR, statusLabel } from "@/lib/format";
 import OrderCard from "@/components/orders/OrderCard";
 import Spinner from "@/components/ui/Spinner";
@@ -27,27 +28,8 @@ export default function OrderDetailsPage({ params }) {
     }
   }, [id]);
 
-  useEffect(() => {
-    let cancelled = false;
-    const run = async () => {
-      try {
-        const { data } = await orderAPI.getOrder(id);
-        if (cancelled) return;
-        setOrder(data.order);
-        setError("");
-      } catch (err) {
-        if (!cancelled) setError(err.message || "Unable to fetch this order.");
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    };
-    run();
-    const t = setInterval(run, 15_000);
-    return () => {
-      cancelled = true;
-      clearInterval(t);
-    };
-  }, [id]);
+  // Poll every 10s so status steps move without a manual refresh.
+  usePolling(load, [load]);
 
   if (loading) return <Spinner label="Loading order details…" />;
 

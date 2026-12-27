@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { ownerAPI } from "@/lib/axios";
+import { usePolling } from "@/lib/usePolling";
 import { formatINR, formatHour } from "@/lib/format";
 import OwnerShell from "@/components/owner/OwnerShell";
 import OwnerOrderCard from "@/components/owner/OwnerOrderCard";
@@ -43,18 +44,8 @@ export default function OwnerDashboard() {
     setLoading(false);
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
-    const run = async () => {
-      if (!cancelled) await load();
-    };
-    run();
-    const t = setInterval(run, 30_000); // keep new orders + counts fresh
-    return () => {
-      cancelled = true;
-      clearInterval(t);
-    };
-  }, [load]);
+  // Poll every 10s so new orders + counts stay fresh.
+  usePolling(load, [load]);
 
   const toggleShop = async () => {
     if (!settings) return;

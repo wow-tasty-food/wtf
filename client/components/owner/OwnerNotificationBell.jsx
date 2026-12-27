@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ownerAPI } from "@/lib/axios";
+import { usePolling } from "@/lib/usePolling";
 
 // Owner notification bell: Web Push for the locked phone (OS default
 // sound — web push cannot play a custom sound) + the B soft chime
 // in-page while the dashboard is open. Badge = pending orders,
-// refreshed on the same 30s cadence as the dashboard/orders pages.
+// refreshed on the same 10s cadence as the dashboard/orders pages.
 
 const SOUND_KEY = "wtf-owner-sound";
 
@@ -111,33 +112,24 @@ export default function OwnerNotificationBell() {
   }, [refreshStatus]);
 
   // Pending badge + in-page chime when the count grows.
-  useEffect(() => {
-    let alive = true;
-    const run = async () => {
-      try {
-        const { data } = await ownerAPI.getSummary();
-        if (!alive) return;
-        const count = data.summary?.pendingCount ?? 0;
-        if (
-          prevPendingRef.current !== null &&
-          count > prevPendingRef.current &&
-          soundOnRef.current
-        ) {
-          playSoftChime(audioCtxRef);
-        }
-        prevPendingRef.current = count;
-        setPendingCount(count);
-      } catch {
-        // Keep last known badge; dashboard pages surface API errors.
+  const refreshPending = useCallback(async () => {
+    try {
+      const { data } = await ownerAPI.getSummary();
+      const count = data.summary?.pendingCount ?? 0;
+      if (
+        prevPendingRef.current !== null &&
+        count > prevPendingRef.current &&
+        soundOnRef.current
+      ) {
+        playSoftChime(audioCtxRef);
       }
-    };
-    void run();
-    const t = setInterval(run, 30_000);
-    return () => {
-      alive = false;
-      clearInterval(t);
-    };
+      prevPendingRef.current = count;
+      setPendingCount(count);
+    } catch {
+      // Keep last known badge; dashboard pages surface API errors.
+    }
   }, []);
+  usePolling(refreshPending, [refreshPending]);
 
   const enable = async () => {
     setBusy(true);

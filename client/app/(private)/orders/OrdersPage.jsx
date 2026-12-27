@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { orderAPI } from "@/lib/axios";
+import { usePolling } from "@/lib/usePolling";
 import OrderCard from "@/components/orders/OrderCard";
 import Spinner from "@/components/ui/Spinner";
 import ErrorText from "@/components/ui/ErrorText";
@@ -27,28 +28,8 @@ export default function OrdersPage() {
     }
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
-    const run = async () => {
-      try {
-        const { data } = await orderAPI.getOrders();
-        if (cancelled) return;
-        setOngoing(data.ongoing || []);
-        setPast(data.past || []);
-        setError("");
-      } catch (err) {
-        if (!cancelled) setError(err.message);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    };
-    run();
-    const t = setInterval(run, 20_000); // keep tracking fresh
-    return () => {
-      cancelled = true;
-      clearInterval(t);
-    };
-  }, []);
+  // Poll every 10s to keep tracking fresh.
+  usePolling(load, [load]);
 
   if (loading) return <Spinner label="Loading your orders…" />;
 
