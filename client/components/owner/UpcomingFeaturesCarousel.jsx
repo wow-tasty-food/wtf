@@ -12,7 +12,7 @@ const SLIDES = [
   {
     icon: "🔔",
     title: "Notifications",
-    text: "A bell for new orders, cancellations and low stock — never miss a beat.",
+    text: "Cancellations and low-stock alerts in the Notification tab — never miss a beat.",
     gradient: "from-ink via-coal to-flame-dark",
   },
   {

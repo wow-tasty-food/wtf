@@ -13,6 +13,7 @@ import CartDrawer from "@/components/cart/CartDrawer";
 import MobileCartBar from "@/components/layout/MobileCartBar";
 import ServiceWorkerRegister from "@/components/pwa/ServiceWorkerRegister";
 import { InstallProvider } from "@/components/pwa/InstallApp";
+import OwnerNotificationsProvider from "@/components/owner/OwnerNotificationsProvider";
 
 const bricolage = Bricolage_Grotesque({
   subsets: ["latin"],
@@ -56,6 +57,9 @@ export default function RootLayout({
         </Script>
         <InstallProvider>
         <AuthProvider>
+          {/* Single owner-notification watcher (chime + unread badge
+              for the Notification tab); inert unless owner logged in. */}
+          <OwnerNotificationsProvider>
           <CartProvider>
             <Suspense fallback={<div className="h-16 sm:h-[72px]" />}>
               <ServiceWorkerRegister />
@@ -68,6 +72,7 @@ export default function RootLayout({
               <MobileCartBar />
             </Suspense>
           </CartProvider>
+          </OwnerNotificationsProvider>
         </AuthProvider>
         </InstallProvider>
       </body>

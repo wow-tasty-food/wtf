@@ -11,6 +11,7 @@ import { useShopHours } from "@/lib/useOpenNow";
 import Button from "@/components/ui/Button";
 import ErrorText from "@/components/ui/ErrorText";
 import { InstallAppMenuItem } from "@/components/pwa/InstallApp";
+import { useOwnerNotifications } from "@/components/owner/OwnerNotificationsProvider";
 
 /**
  * Left aside: customer identity, WhatsApp number and saved addresses.
@@ -24,6 +25,7 @@ export default function ProfileAside({ onNavigate }) {
   const [error, setError] = useState("");
   const [picker, setPicker] = useState({ open: false, address: null });
   const { open: openNow, openLabel, closeLabel } = useShopHours();
+  const { unreadCount } = useOwnerNotifications();
 
 
   if (loading) return <div className="h-full bg-ink p-5 text-cream/70">Loading profile…</div>;
@@ -47,7 +49,7 @@ export default function ProfileAside({ onNavigate }) {
     );
   }
 
-  // Owner mode: owner system only — no addresses, WhatsApp or cart. Dashboard / Orders / History / Expenses / Revenue / Menu / Settings,
+  // Owner mode: owner system only — no addresses, WhatsApp or cart. Dashboard / Orders / History / Expenses / Revenue / Menu / Notification / Settings,
   // plus the "+ Custom order" button above as the single custom-order entry.
   if (customer.isOwner) {
     const ownerName = `${customer.firstName} ${customer.lastName || ""}`.trim();
@@ -79,15 +81,25 @@ export default function ProfileAside({ onNavigate }) {
             ["/owner/expenses", "💸 Expenses"],
             ["/owner/revenue", "📈 Revenue"],
             ["/owner/menu", "🍽️ Menu"],
+            // Notification tab replaces the bell icon (Amit, 2026-12-27).
+            ["/owner/notifications", "🔔 Notification"],
             ["/owner/settings", "⚙️ Settings"],
           ].map(([href, label]) => (
             <Link
               key={href}
               href={href}
               onClick={onNavigate}
-              className="block rounded-xl px-3 py-2.5 font-semibold text-cream/85 hover:bg-white/10 hover:text-cream"
+              className="flex items-center gap-1.5 rounded-xl px-3 py-2.5 font-semibold text-cream/85 hover:bg-white/10 hover:text-cream"
             >
               {label}
+              {href === "/owner/notifications" && unreadCount > 0 && (
+                <span
+                  aria-label={`${unreadCount} unread`}
+                  className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-flame px-1 text-[11px] font-extrabold text-white"
+                >
+                  {unreadCount}
+                </span>
+              )}
             </Link>
           ))}
           <InstallAppMenuItem className="block w-full rounded-xl px-3 py-2.5 text-left font-semibold text-cream/85 hover:bg-white/10 hover:text-cream" />
