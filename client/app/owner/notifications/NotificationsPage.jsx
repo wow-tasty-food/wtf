@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import OwnerShell from "@/components/owner/OwnerShell";
 import { useOwnerNotifications } from "@/components/owner/OwnerNotificationsProvider";
 import { formatDateTime, formatINR, statusLabel } from "@/lib/format";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 
 // Notification tab (Amit, 2026-12-27): recent customer orders only,
 // replacing the bell icon. Tap an entry to open Orders; ✕ deletes
@@ -14,6 +15,7 @@ import { formatDateTime, formatINR, statusLabel } from "@/lib/format";
 export default function NotificationsPage() {
   const { notifications, loaded, dismiss, clearAll, markAllRead } =
     useOwnerNotifications();
+  const confirm = useConfirm();
 
   // Viewing the tab marks what's shown as read (badge clears);
   // entries stay listed until deleted or cleared.
@@ -21,11 +23,15 @@ export default function NotificationsPage() {
     markAllRead();
   }, [markAllRead]);
 
-  const onClearAll = () => {
+  const onClearAll = async () => {
     if (
-      window.confirm(
-        "Clear all notifications? The orders themselves stay in Orders and History."
-      )
+      await confirm({
+        title: "Clear all notifications?",
+        message: "The orders themselves stay in Orders and History.",
+        confirmLabel: "Yes, clear all",
+        cancelLabel: "Keep them",
+        danger: true,
+      })
     ) {
       clearAll();
     }

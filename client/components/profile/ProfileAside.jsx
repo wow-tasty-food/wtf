@@ -10,6 +10,7 @@ import AddressMapPicker from "./AddressMapPicker";
 import { useShopHours } from "@/lib/useOpenNow";
 import Button from "@/components/ui/Button";
 import ErrorText from "@/components/ui/ErrorText";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { InstallAppMenuItem } from "@/components/pwa/InstallApp";
 import { useOwnerNotifications } from "@/components/owner/OwnerNotificationsProvider";
 
@@ -26,6 +27,7 @@ export default function ProfileAside({ onNavigate }) {
   const [picker, setPicker] = useState({ open: false, address: null });
   const { open: openNow, openLabel, closeLabel } = useShopHours();
   const { unreadCount } = useOwnerNotifications();
+  const confirm = useConfirm();
 
 
   if (loading) return <div className="h-full bg-ink p-5 text-cream/70">Loading profile…</div>;
@@ -136,7 +138,7 @@ export default function ProfileAside({ onNavigate }) {
   };
 
   const deleteAddress = async (address) => {
-    if (!window.confirm(`Delete your ${address.label} address?`)) return;
+    if (!(await confirm({ title: `Delete your ${address.label} address?`, message: "You can add it again anytime.", confirmLabel: "Yes, delete", cancelLabel: "Keep it", danger: true }))) return;
     try {
       await profileAPI.deleteAddress(address._id);
       await refreshCustomer();
@@ -176,7 +178,7 @@ export default function ProfileAside({ onNavigate }) {
       </div>
 
       {/* Addresses */}
-      <section className="flex-1 border-b border-white/10 p-5" aria-label="Saved addresses">
+      <section className="border-b border-white/10 p-5" aria-label="Saved addresses">
         <div className="mb-3 flex items-center justify-between">
           <h3 className="font-display font-bold">📍 My addresses</h3>
           <button

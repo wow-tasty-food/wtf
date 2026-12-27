@@ -14,6 +14,7 @@ import MobileCartBar from "@/components/layout/MobileCartBar";
 import ServiceWorkerRegister from "@/components/pwa/ServiceWorkerRegister";
 import { InstallProvider } from "@/components/pwa/InstallApp";
 import OwnerNotificationsProvider from "@/components/owner/OwnerNotificationsProvider";
+import { ConfirmProvider } from "@/components/ui/ConfirmDialog";
 
 const bricolage = Bricolage_Grotesque({
   subsets: ["latin"],
@@ -56,6 +57,7 @@ export default function RootLayout({
           {`window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__wtfInstallPrompt=e;window.dispatchEvent(new Event('wtf-install-prompt-ready'));});`}
         </Script>
         <InstallProvider>
+        <ConfirmProvider>
         <AuthProvider>
           {/* Single owner-notification watcher (chime + unread badge
               for the Notification tab); inert unless owner logged in. */}
@@ -74,6 +76,7 @@ export default function RootLayout({
           </CartProvider>
           </OwnerNotificationsProvider>
         </AuthProvider>
+        </ConfirmProvider>
         </InstallProvider>
       </body>
     </html>

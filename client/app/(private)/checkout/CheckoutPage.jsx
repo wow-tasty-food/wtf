@@ -14,6 +14,7 @@ import {
   haversineKm,
 } from "@/lib/format";
 import { useShopHours } from "@/lib/useOpenNow";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 import AddressCard from "@/components/profile/AddressCard";
 import AddressMapPicker from "@/components/profile/AddressMapPicker";
 import CartItemRow from "@/components/cart/CartItemRow";
@@ -24,6 +25,7 @@ import Card from "@/components/ui/Card";
 import ErrorText from "@/components/ui/ErrorText";
 
 export default function CheckoutPage() {
+  const confirm = useConfirm();
   const { customer, refreshCustomer } = useAuth();
   const { items, subtotal, clearCart } = useCart();
   const [selectedAddressId, setSelectedAddressId] = useState("");
@@ -72,7 +74,7 @@ export default function CheckoutPage() {
 
   const cancelPlaced = async () => {
     if (!placed) return;
-    if (!window.confirm("Cancel this order? This works only before the restaurant accepts it.")) return;
+    if (!(await confirm({ title: "Cancel this order?", message: "This works only before the restaurant accepts it.", confirmLabel: "Yes, cancel order", cancelLabel: "Keep my order", danger: true }))) return;
     setCancelling(true);
     setError("");
     try {
