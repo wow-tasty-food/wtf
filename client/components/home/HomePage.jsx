@@ -40,13 +40,13 @@ export default function HomePage() {
           className="pointer-events-none absolute -bottom-32 left-1/3 h-80 w-80 rounded-full bg-amber-glow/20 blur-3xl"
           aria-hidden
         />
-        <div className="relative mx-auto grid max-w-7xl items-center gap-8 px-4 py-12 sm:py-16 lg:grid-cols-[1.15fr_1fr]">
+        <div className="relative mx-auto grid grid-cols-1 max-w-7xl items-center gap-8 px-4 py-12 sm:py-16 lg:grid-cols-[1.15fr_1fr]">
           <div>
             <p className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/5 px-3.5 py-1.5 text-sm font-bold">
               <span className={`h-2 w-2 rounded-full ${open ? "bg-leaf" : "bg-red-500"}`} />
               {open ? `Open now · ordering till ${closeLabel}` : `Closed · opens ${openLabel}`}
             </p>
-            <h1 className="mt-5 font-display text-5xl font-extrabold leading-[0.95] tracking-tight sm:text-7xl">
+            <h1 className="mt-5 font-display text-[clamp(2.5rem,13vw,3rem)] font-extrabold leading-[0.95] tracking-tight sm:text-7xl">
               Big flavour.
               <span className="block text-transparent bg-clip-text bg-gradient-to-r from-amber-glow to-flame">
                 Small prices.
@@ -59,18 +59,18 @@ export default function HomePage() {
             <div className="mt-7 flex flex-wrap gap-3">
               <a
                 href="#menu"
-                className="rounded-full bg-flame px-7 py-3.5 font-display text-lg font-extrabold text-white shadow-[0_14px_28px_-10px_rgba(240,78,18,0.9)] transition hover:bg-flame-dark active:scale-95"
+                className="rounded-full bg-flame px-6 py-3.5 font-display text-base font-extrabold text-white shadow-[0_14px_28px_-10px_rgba(240,78,18,0.9)] transition hover:bg-flame-dark active:scale-95 min-[390px]:px-7 min-[390px]:text-lg"
               >
                 Order now ↓
               </a>
               <Link
                 href="/orders"
-                className="rounded-full border-2 border-white/25 px-7 py-3.5 font-display text-lg font-bold transition hover:border-amber-glow hover:text-amber-glow"
+                className="rounded-full border-2 border-white/25 px-6 py-3.5 font-display text-base font-bold transition hover:border-amber-glow hover:text-amber-glow min-[390px]:px-7 min-[390px]:text-lg"
               >
                 Track my order
               </Link>
             </div>
-            <dl className="mt-9 flex flex-wrap gap-x-8 gap-y-3">
+            <dl className="mt-9 flex flex-wrap gap-x-6 gap-y-3 sm:gap-x-8">
               {[
                 ["19", "items, all ≤ ₹100"],
                 ["1.5 km", "free delivery"],
