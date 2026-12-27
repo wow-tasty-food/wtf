@@ -10,7 +10,7 @@ export default function ServiceWorkerRegister() {
     if (process.env.NODE_ENV !== "production") return;
     if (!("serviceWorker" in navigator)) return;
     navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {
-      // Push simply stays unavailable; the bell panel explains status.
+      // Push simply stays unavailable; Settings explains the status.
     });
   }, []);
   return null;

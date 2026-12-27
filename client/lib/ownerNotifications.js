@@ -5,7 +5,7 @@ import { ownerAPI } from "@/lib/axios";
 // Owner notifications, one simple switch (Amit, 2026-12-27):
 // Settings has an enable/disable toggle, ON by default. ON = Web Push
 // subscription (locked phone rings) + in-page soft chime. OFF =
-// unsubscribe + no chime. The bell itself only lists recent orders.
+// unsubscribe + no chime. The Notification tab only lists recent orders.
 //
 // Browser rule: permission can never be granted silently. Default ON
 // auto-subscribes when permission was already granted; otherwise the
@@ -127,8 +127,8 @@ export async function ensureNotificationsOn() {
   }
 }
 
-// ---- Bell list read/dismissed state (per device) ---------------------
-// Dismissing only hides the bell entry — the order itself is untouched
+// ---- Notification list read/dismissed state (per device) ------------
+// Dismissing only hides the entry — the order itself is untouched
 // and stays in Orders/History. Stored locally, so another phone keeps
 // its own list state.
 

@@ -6,7 +6,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useMounted } from "@/lib/useMounted";
 import Spinner from "@/components/ui/Spinner";
 import Button from "@/components/ui/Button";
-import OwnerNotificationBell from "@/components/owner/OwnerNotificationBell";
+import { useOwnerNotifications } from "@/components/owner/OwnerNotificationsProvider";
 import { InstallAppMenuItem } from "@/components/pwa/InstallApp";
 
 const NAV = [
@@ -18,6 +18,9 @@ const NAV = [
   { href: "/owner/expenses", label: "Expenses", icon: "💸" },
   { href: "/owner/revenue", label: "Revenue", icon: "📈" },
   { href: "/owner/menu", label: "Menu", icon: "🍽️" },
+  // Notification tab replaces the bell icon (Amit, 2026-12-27);
+  // badge = unread recent orders.
+  { href: "/owner/notifications", label: "Notification", icon: "🔔", badge: true },
   { href: "/owner/settings", label: "Settings", icon: "⚙️" },
 ];
 
@@ -35,6 +38,7 @@ export default function OwnerShell({ title, subtitle, actions, children }) {
   // Gate on mounted so the hydration render (spinner) matches the
   // server HTML even if the auth provider resolved first.
   const mounted = useMounted();
+  const { unreadCount } = useOwnerNotifications();
 
   if (!mounted || loading) return <Spinner label="Checking your session…" />;
 
@@ -94,13 +98,21 @@ export default function OwnerShell({ title, subtitle, actions, children }) {
               key={item.href}
               href={item.href}
               aria-current={isActive(item) ? "page" : undefined}
-              className={`block rounded-xl px-3 py-2.5 font-semibold transition ${
+              className={`flex items-center gap-1.5 rounded-xl px-3 py-2.5 font-semibold transition ${
                 isActive(item)
                   ? "bg-flame text-white"
                   : "text-cream/85 hover:bg-white/10 hover:text-cream"
               }`}
             >
               <span aria-hidden>{item.icon}</span> {item.label}
+              {item.badge && unreadCount > 0 && (
+                <span
+                  aria-label={`${unreadCount} unread`}
+                  className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-flame px-1 text-[11px] font-extrabold text-white"
+                >
+                  {unreadCount}
+                </span>
+              )}
             </Link>
           ))}
           <InstallAppMenuItem className="block w-full rounded-xl px-3 py-2.5 text-left font-semibold text-cream/85 transition hover:bg-white/10 hover:text-cream" />
@@ -131,10 +143,7 @@ export default function OwnerShell({ title, subtitle, actions, children }) {
             <h1 className="font-display text-3xl font-extrabold sm:text-4xl">{title}</h1>
             {subtitle && <p className="mt-1.5 text-ink/60">{subtitle}</p>}
           </div>
-          <div className="flex items-center gap-2">
-            {actions}
-            <OwnerNotificationBell />
-          </div>
+          {actions && <div className="flex items-center gap-2">{actions}</div>}
         </div>
 
         {children}
