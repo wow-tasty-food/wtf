@@ -8,6 +8,7 @@ import { formatDateTime, formatINR, statusLabel } from "@/lib/format";
 import StatusTimeline from "./StatusTimeline";
 import Button from "@/components/ui/Button";
 import ErrorText from "@/components/ui/ErrorText";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 
 const badgeClass = (status) =>
   ({
@@ -22,11 +23,12 @@ const badgeClass = (status) =>
 
 export default function OrderCard({ order, onChanged, compact = false }) {
   const router = useRouter();
+  const confirm = useConfirm();
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
 
   const cancel = async () => {
-    if (!window.confirm("Cancel this order? This works only before the restaurant accepts it.")) return;
+    if (!(await confirm({ title: "Cancel this order?", message: "This works only before the restaurant accepts it.", confirmLabel: "Yes, cancel order", cancelLabel: "Keep my order", danger: true }))) return;
     setBusy("cancel");
     setError("");
     try {

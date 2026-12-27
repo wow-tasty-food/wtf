@@ -10,6 +10,7 @@ import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Modal from "@/components/ui/Modal";
 import VegDot from "@/components/ui/VegDot";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 
 const blankForm = () => ({
   name: "",
@@ -53,6 +54,7 @@ function Toggle({ checked, onChange, label, disabled = false }) {
 }
 
 export default function OwnerMenuPage() {
+  const confirm = useConfirm();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -220,9 +222,13 @@ export default function OwnerMenuPage() {
     if (chosen.length === 0) return;
     const names = chosen.map((i) => `"${i.name}"`).join(", ");
     if (
-      !window.confirm(
-        `Delete ${chosen.length} item${chosen.length > 1 ? "s" : ""} (${names}) from the menu? Customers won't see ${chosen.length > 1 ? "them" : "it"} anymore.`
-      )
+      !(await confirm({
+        title: `Delete ${chosen.length} item${chosen.length > 1 ? "s" : ""} from the menu?`,
+        message: `${names} — customers won't see ${chosen.length > 1 ? "them" : "it"} anymore.`,
+        confirmLabel: "Yes, delete",
+        cancelLabel: "Keep it",
+        danger: true,
+      }))
     )
       return;
     setDeleteBusy(true);

@@ -10,9 +10,11 @@ import Card from "@/components/ui/Card";
 import Input from "@/components/ui/Input";
 import Button from "@/components/ui/Button";
 import ErrorText from "@/components/ui/ErrorText";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 
 export default function ProfilePage() {
   const { customer, refreshCustomer, updateProfile } = useAuth();
+  const confirm = useConfirm();
   const [picker, setPicker] = useState({ open: false, address: null });
   const [error, setError] = useState("");
   const [form, setForm] = useState(null);
@@ -55,7 +57,7 @@ export default function ProfilePage() {
   };
 
   const deleteAddress = async (address) => {
-    if (!window.confirm(`Delete your ${address.label} address?`)) return;
+    if (!(await confirm({ title: `Delete your ${address.label} address?`, message: "You can add it again anytime.", confirmLabel: "Yes, delete", cancelLabel: "Keep it", danger: true }))) return;
     try {
       await profileAPI.deleteAddress(address._id);
       await refreshCustomer();
