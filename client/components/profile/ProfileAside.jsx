@@ -12,6 +12,7 @@ import AddressMapPicker from "./AddressMapPicker";
 import { useShopHours } from "@/lib/useOpenNow";
 import Button from "@/components/ui/Button";
 import ErrorText from "@/components/ui/ErrorText";
+import { InstallAppMenuItem } from "@/components/pwa/InstallApp";
 
 /**
  * Left aside: customer identity, WhatsApp number, saved addresses and
@@ -35,17 +36,23 @@ export default function ProfileAside({ onNavigate }) {
       .catch(() => setOrders([]));
   }, [customer]);
 
-  if (loading) return <div className="p-5 text-cream/70">Loading profile…</div>;
+  if (loading) return <div className="h-full bg-ink p-5 text-cream/70">Loading profile…</div>;
 
   if (!customer) {
     return (
-      <div className="p-5 text-cream">
+      // bg-ink: the guest drawer previously had no background, so its
+      // cream text sat on the cream page. Same dark aside as logged-in.
+      <div className="flex h-full flex-col bg-ink p-5 text-cream">
         <p className="text-4xl" aria-hidden>👋</p>
         <h2 className="mt-3 font-display text-2xl font-extrabold">Hungry?</h2>
         <p className="mt-1 text-cream/70">Log in to order, track deliveries and save your addresses.</p>
         <Link href="/auth" onClick={onNavigate}>
           <Button className="mt-4 w-full">Login / Sign up</Button>
         </Link>
+        {/* Install is browser-level — guests can install too. */}
+        <nav className="mt-6 border-t border-white/10 pt-4" aria-label="App">
+          <InstallAppMenuItem className="block w-full rounded-xl px-3 py-2.5 text-left font-semibold text-cream/85 hover:bg-white/10 hover:text-cream" />
+        </nav>
       </div>
     );
   }
@@ -94,6 +101,7 @@ export default function ProfileAside({ onNavigate }) {
               {label}
             </Link>
           ))}
+          <InstallAppMenuItem className="block w-full rounded-xl px-3 py-2.5 text-left font-semibold text-cream/85 hover:bg-white/10 hover:text-cream" />
         </nav>
         <div className="border-t border-white/10 p-4">
           <button
@@ -279,6 +287,7 @@ export default function ProfileAside({ onNavigate }) {
             {label}
           </Link>
         ))}
+        <InstallAppMenuItem className="block w-full rounded-xl px-3 py-2 text-left font-semibold text-cream/85 hover:bg-white/10 hover:text-cream" />
         <button
           type="button"
           onClick={async () => {

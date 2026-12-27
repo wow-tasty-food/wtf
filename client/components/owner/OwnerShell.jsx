@@ -7,6 +7,7 @@ import { useMounted } from "@/lib/useMounted";
 import Spinner from "@/components/ui/Spinner";
 import Button from "@/components/ui/Button";
 import OwnerNotificationBell from "@/components/owner/OwnerNotificationBell";
+import { InstallAppMenuItem } from "@/components/pwa/InstallApp";
 
 const NAV = [
   { href: "/owner", label: "Dashboard", icon: "📊", exact: true },
@@ -101,6 +102,7 @@ export default function OwnerShell({ title, subtitle, actions, children }) {
               <span aria-hidden>{item.icon}</span> {item.label}
             </Link>
           ))}
+          <InstallAppMenuItem className="block w-full rounded-xl px-3 py-2.5 text-left font-semibold text-cream/85 transition hover:bg-white/10 hover:text-cream" />
         </nav>
         <Link
           href="/owner/custom-orders?new=1"

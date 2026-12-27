@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import Script from "next/script";
 import { Suspense } from "react";
 import { Bricolage_Grotesque, Inter } from "next/font/google";
 import "./globals.css";
@@ -11,6 +12,7 @@ import Footer from "@/components/layout/Footer";
 import CartDrawer from "@/components/cart/CartDrawer";
 import MobileCartBar from "@/components/layout/MobileCartBar";
 import ServiceWorkerRegister from "@/components/pwa/ServiceWorkerRegister";
+import { InstallProvider } from "@/components/pwa/InstallApp";
 
 const bricolage = Bricolage_Grotesque({
   subsets: ["latin"],
@@ -44,6 +46,15 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${bricolage.variable} ${inter.variable}`}>
       <body className="min-h-dvh antialiased">
+        {/* Capture Chrome's install prompt before hydration — it can
+            fire before React mounts, and it is single-use. The
+            InstallProvider adopts the stashed event; the menu row
+            spends it on tap. preventDefault also stops Chrome's own
+            mini-infobar: install is menu-only (Amit, 2026-12-27). */}
+        <Script id="wtf-install-prompt-capture" strategy="beforeInteractive">
+          {`window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__wtfInstallPrompt=e;window.dispatchEvent(new Event('wtf-install-prompt-ready'));});`}
+        </Script>
+        <InstallProvider>
         <AuthProvider>
           <CartProvider>
             <Suspense fallback={<div className="h-16 sm:h-[72px]" />}>
@@ -58,6 +69,7 @@ export default function RootLayout({
             </Suspense>
           </CartProvider>
         </AuthProvider>
+        </InstallProvider>
       </body>
     </html>
   );
