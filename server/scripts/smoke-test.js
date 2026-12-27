@@ -695,6 +695,17 @@ try {
     assert.equal(extraField.status, 400);
     assert.equal(custDiscount.status, 403);
   });
+  // Purpose is required while discount is on (marquee shows it).
+  const noPurpose = await call("PATCH", "/owner/settings", {
+    token: ownerToken, body: { discountPercent: 20 },
+  });
+  const blankPurpose = await call("PATCH", "/owner/settings", {
+    token: ownerToken, body: { discountPercent: 20, discountPurpose: "   " },
+  });
+  check("discount purpose required: percent>0 with missing/blank purpose rejected", () => {
+    assert.equal(noPurpose.status, 400, JSON.stringify(noPurpose.data));
+    assert.equal(blankPurpose.status, 400, JSON.stringify(blankPurpose.data));
+  });
   // Widen hours for this block so order checks run at any time of day.
   const discountPatch = await call("PATCH", "/owner/settings", {
     token: ownerToken,
@@ -705,6 +716,12 @@ try {
     assert.equal(discountPatch.status, 200, JSON.stringify(discountPatch.data));
     assert.equal(discountPatch.data.settings.discountPercent, 20);
     assert.deepEqual(configDiscount.data.discount, { percent: 20, purpose: "Eid special" });
+  });
+  const clearPurposeWhileOn = await call("PATCH", "/owner/settings", {
+    token: ownerToken, body: { discountPurpose: "" },
+  });
+  check("clearing purpose while discount live rejected", () => {
+    assert.equal(clearPurposeWhileOn.status, 400, JSON.stringify(clearPurposeWhileOn.data));
   });
   // Client tries to tamper price/discount/total — all must be ignored.
   // Steam Momo ₹50 x2 -> ₹40 each, Cold Coffee ₹50 -> ₹40: 150-30=120.

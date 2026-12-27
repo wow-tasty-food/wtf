@@ -9,7 +9,8 @@ const CHIPS = [0, 10, 20, 30, 50];
 
 /**
  * Settings → Discount: owner sets one shop-wide % (0–90, 0 = off)
- * plus an optional purpose label. Customers see Flipkart-style
+ * plus a purpose label (required while discount is on — the home
+ * marquee shows "🎉 X% OFF — purpose"). Customers see Flipkart-style
  * prices and a scrolling marquee on the home page. The server
  * recomputes every order from this setting — delivery fee is
  * never discounted, custom orders are unchanged.
@@ -50,15 +51,22 @@ export default function DiscountSettingsSection() {
 
   const dirty =
     saved && (percent !== saved.percent || purpose.trim() !== saved.purpose);
+  const purposeMissing = percent > 0 && !purpose.trim();
   const status = loading
     ? "Loading…"
     : dirty
       ? "Unsaved changes"
       : saved?.percent > 0
-        ? `🟢 Live — ${saved.percent}% off${saved.purpose ? ` (${saved.purpose})` : ""}`
+        ? saved.purpose
+          ? `🟢 Live — ${saved.percent}% off (${saved.purpose})`
+          : `⚠️ Live — ${saved.percent}% off, purpose missing — add it and save`
         : "Off — normal prices";
 
   const save = async (nextPercent, nextPurpose) => {
+    if (nextPercent > 0 && !nextPurpose.trim()) {
+      setError("Add a discount purpose (e.g. New year) — it shows in the home banner.");
+      return;
+    }
     setSaving(true);
     setError("");
     setNotice("");
@@ -164,8 +172,13 @@ export default function DiscountSettingsSection() {
       </div>
 
       <Input
-        label="Purpose (optional)"
+        label="Purpose (required when discount is on)"
         value={purpose}
+        error={
+          purposeMissing
+            ? "Purpose is required — customers see it in the banner, e.g. “🎉 20% OFF — New year”."
+            : ""
+        }
         maxLength={60}
         disabled={loading || saving}
         onChange={(e) => setPurpose(e.target.value)}
@@ -177,7 +190,7 @@ export default function DiscountSettingsSection() {
             if (dirty && !saving) save(percent, purpose);
           }
         }}
-        placeholder="New year sale"
+        placeholder="New year"
       />
 
       <p className="rounded-xl bg-orange-50 px-3 py-2 text-sm font-medium text-ink/70">
@@ -209,7 +222,7 @@ export default function DiscountSettingsSection() {
         <Button
           onClick={() => save(percent, purpose)}
           loading={saving}
-          disabled={loading || !dirty}
+          disabled={loading || !dirty || purposeMissing}
           className="px-6 py-2.5"
         >
           Save discount
