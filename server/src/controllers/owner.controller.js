@@ -634,7 +634,28 @@ export const createMenuItem = asyncHandler(async (req, res) => {
   const clash = await MenuItem.findOne({
     $or: [{ name: data.name }, { slug: data.slug }],
   }).lean();
-  if (clash) throw new ApiError(409, "A menu item with this name already exists");
+  if (clash && !clash.isDeleted) {
+    throw new ApiError(409, "A menu item with this name already exists");
+  }
+  if (clash) {
+    // Delete + re-add is the only price-change path (no Edit), and the
+    // soft-deleted doc still holds the unique name/slug. Revive it with
+    // the new fields (absent optionals reset to defaults, like a fresh
+    // item) instead of 409ing forever. Old orders keep their snapshots.
+    const item = await MenuItem.findOneAndUpdate(
+      { _id: clash._id, isDeleted: true },
+      {
+        $set: {
+          description: "", image: "", isAvailable: true,
+          isVeg: true, isBestseller: false, sortOrder: 0,
+          ...data, isDeleted: false,
+        },
+      },
+      { returnDocument: "after", runValidators: true }
+    );
+    if (item) return res.status(201).json({ success: true, item });
+    throw new ApiError(409, "A menu item with this name already exists");
+  }
   const item = await MenuItem.create(data);
   res.status(201).json({ success: true, item });
 });

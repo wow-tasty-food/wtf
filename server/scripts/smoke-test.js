@@ -858,6 +858,24 @@ try {
       .some((i) => i.name === "Test Special Roll"));
     assert.ok(!ownerMenuAfter.data.items.some((i) => i.name === "Test Special Roll"));
   });
+  // No Edit exists, so delete + re-add is the price-change path: re-adding
+  // the same name (new price) must work, not 409 against the deleted doc.
+  const reAdded = await call("POST", "/owner/menu", {
+    token: ownerToken,
+    body: {
+      name: "Test Special Roll", category: "Rolls",
+      variants: [{ label: "Regular", price: 90 }], isVeg: false,
+    },
+  });
+  const menuAfterReAdd = await call("GET", "/menu");
+  check("deleted item re-added with same name + new price", () => {
+    assert.equal(reAdded.status, 201, JSON.stringify(reAdded.data));
+    const item = menuAfterReAdd.data.categories.flatMap((c) => c.items)
+      .find((i) => i.name === "Test Special Roll");
+    assert.ok(item, "re-added item on public menu");
+    assert.equal(item.variants[0].price, 90);
+  });
+  await call("DELETE", `/owner/menu/${reAdded.data.item?._id}`, { token: ownerToken });
 
   if (isOpenAt()) {
     // Second pending order to reject; far order (₹218) to deliver.
