@@ -6,7 +6,7 @@
 // Cash on Delivery only. Server recalculates on order creation;
 // shop coordinates come from GET /api/config (fallback below).
 export const FREE_RADIUS_KM = 1.5;
-export const DELIVERY_PER_KM = 16;
+export const DELIVERY_PER_KM = 12;
 export const FALLBACK_SHOP = { lat: 22.5726, lng: 88.3639 }; // placeholder, server config wins
 
 export const formatINR = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;

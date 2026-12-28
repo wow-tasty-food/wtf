@@ -6,7 +6,7 @@ import { useDiscount } from "@/lib/useOpenNow";
 
 /**
  * Bill details. Delivery is distance-based (free within 1.5 km of the
- * shop, ₹16/km beyond), so at cart stage the fee is unknown until an
+ * shop, ₹12/km beyond), so at cart stage the fee is unknown until an
  * address is picked at checkout — pass distanceKm/deliveryFee there.
  */
 export default function CartSummary({ distanceKm = null, deliveryFee: feeProp, total: totalProp }) {

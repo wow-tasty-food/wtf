@@ -18,7 +18,7 @@ export default function Footer() {
         <div className="text-cream/75 sm:justify-self-end sm:text-right">
           <p className="font-display font-bold text-cream">Open hours</p>
           <p className="mt-2">Every day · {rangeLabel}</p>
-          <p className="mt-1">Free delivery within 1.5 km · ₹16/km beyond · Cash on delivery</p>
+          <p className="mt-1">Free delivery within 1.5 km · ₹12/km beyond · Cash on delivery</p>
         </div>
       </div>
       <p className="border-t border-white/10 py-4 text-center text-sm text-cream/50">

@@ -34,7 +34,7 @@ export const createOrder = asyncHandler(async (req, res) => {
   if (distanceKm == null) {
     throw new ApiError(
       400,
-      "This address has no map pin yet — edit it on the map so we can calculate the delivery charge (free within 1.5 km, ₹16/km beyond)."
+      "This address has no map pin yet — edit it on the map so we can calculate the delivery charge (free within 1.5 km, ₹12/km beyond)."
     );
   }
 
