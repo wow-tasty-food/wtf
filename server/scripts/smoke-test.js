@@ -492,6 +492,29 @@ try {
     note: "Extra chutney",
   };
 
+  // Order creation is capped at 10/hour per customer, and this script
+  // places more orders than that in open hours. Later slices use a
+  // fresh fake customer each so they don't trip the limiter (the
+  // rate-limit check at the end still exercises it on the main one).
+  const freshOrderCustomer = async (email) => {
+    const c = new Customer({
+      email, firstName: "Smoke", lastName: "Tester",
+      whatsappNumber: "+919111111111", ageVerified: true, emailVerified: true,
+    });
+    await c.validate();
+    registerCustomer(c);
+    const freshToken = signCustomerToken(c);
+    const addr = await call("POST", "/profile/addresses", {
+      token: freshToken,
+      body: {
+        label: "Home", line1: "College Street", area: "College Street",
+        pincode: "700073", lat: 22.5816, lng: 88.3639,
+      },
+    });
+    assert.equal(addr.status, 201, `address for ${email}: ${JSON.stringify(addr.data)}`);
+    return { token: freshToken, body: { ...orderBody, addressId: addr.data.addresses[0]._id } };
+  };
+
   console.log("Order abuse caps + CSRF");
   const csrf = await call("POST", "/orders", { token, body: orderBody, raw: true });
   check("mutation without X-Requested-With is 403 (CSRF)", () =>
@@ -725,10 +748,11 @@ try {
   });
   // Client tries to tamper price/discount/total — all must be ignored.
   // Steam Momo ₹50 x2 -> ₹40 each, Cold Coffee ₹50 -> ₹40: 150-30=120.
+  const discountCustomer = await freshOrderCustomer("discount@example.com");
   const discountOrder = await call("POST", "/orders", {
-    token,
+    token: discountCustomer.token,
     body: {
-      ...orderBody, discount: 999, discountPercent: 90, total: 1, subtotal: 1,
+      ...discountCustomer.body, discount: 999, discountPercent: 90, total: 1, subtotal: 1,
       items: orderBody.items.map((i) => ({ ...i, price: 1 })),
     },
   });
@@ -744,13 +768,17 @@ try {
     assert.equal(o.total, 120);
     assert.ok(o.items.every((i) => i.price === 50), "item prices from DB menu");
   });
+  assert.equal(discountOrder.status, 201,
+    `discount order rejected: ${JSON.stringify(discountOrder.data)}`);
   const discountOrderId = discountOrder.data.order._id;
   await call("PATCH", "/owner/settings", {
     token: ownerToken, body: { discountPercent: 0, discountPurpose: "" },
   });
   const configOff = await call("GET", "/config");
-  const snapshotOrder = await call("GET", `/orders/${discountOrderId}`, { token });
-  const normalOrder = await call("POST", "/orders", { token, body: orderBody });
+  const snapshotOrder = await call("GET", `/orders/${discountOrderId}`,
+    { token: discountCustomer.token });
+  const normalOrder = await call("POST", "/orders",
+    { token: discountCustomer.token, body: discountCustomer.body });
   check("0% = normal pricing; earlier order snapshot unchanged after setting change", () => {
     assert.deepEqual(configOff.data.discount, { percent: 0, purpose: "" });
     assert.equal(snapshotOrder.data.order.discount, 30);
@@ -762,8 +790,12 @@ try {
     assert.equal(normalOrder.data.order.total, 150);
   });
   // Clean up so later checks see the usual shop: cancel both, restore hours.
-  await call("PATCH", `/orders/${discountOrderId}/cancel`, { token });
-  await call("PATCH", `/orders/${normalOrder.data.order._id}/cancel`, { token });
+  assert.equal(normalOrder.status, 201,
+    `normal order rejected: ${JSON.stringify(normalOrder.data)}`);
+  await call("PATCH", `/orders/${discountOrderId}/cancel`,
+    { token: discountCustomer.token });
+  await call("PATCH", `/orders/${normalOrder.data.order._id}/cancel`,
+    { token: discountCustomer.token });
   await call("PATCH", "/owner/settings", {
     token: ownerToken, body: { openHour: 11, closeHour: 22 },
   });
@@ -815,7 +847,11 @@ try {
 
   if (isOpenAt()) {
     // Second pending order to reject; far order (₹241) to deliver.
-    const second = await call("POST", "/orders", { token, body: orderBody });
+    const deskCustomer = await freshOrderCustomer("orderdesk@example.com");
+    const second = await call("POST", "/orders",
+      { token: deskCustomer.token, body: deskCustomer.body });
+    assert.equal(second.status, 201,
+      `order-desk order rejected: ${JSON.stringify(second.data)}`);
     const secondId = second.data.order._id;
     const farOrder = orders.find((o) => o.total === 241 && o.status === "pending");
     const newList = await call("GET", "/owner/orders?filter=new", { token: ownerToken });
@@ -891,7 +927,8 @@ try {
     });
     // Manual Closed toggle blocks ordering even in hours.
     await call("PATCH", "/owner/settings", { token: ownerToken, body: { isOpen: false } });
-    const closedTry = await call("POST", "/orders", { token, body: orderBody });
+    const closedTry = await call("POST", "/orders",
+      { token: deskCustomer.token, body: deskCustomer.body });
     await call("PATCH", "/owner/settings", { token: ownerToken, body: { isOpen: true } });
     check("manual Closed toggle blocks ordering with clear error", () => {
       assert.equal(closedTry.status, 400, JSON.stringify(closedTry.data));
