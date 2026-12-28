@@ -157,7 +157,7 @@ export default function CheckoutPage() {
     if (!effectiveAddressId) return setError("Pick a delivery address first — or add one on the map.");
     if (distanceKm == null)
       return setError(
-        "This address has no map pin yet — edit it on the map so we can calculate the delivery charge (free within 1.5 km, ₹16/km beyond)."
+        "This address has no map pin yet — edit it on the map so we can calculate the delivery charge (free within 1.5 km, ₹12/km beyond)."
       );
     if (!customer.profileComplete)
       return setError("Complete your profile first (WhatsApp number + age confirmation).");
@@ -277,7 +277,7 @@ export default function CheckoutPage() {
                   ) : bill.deliveryFee === 0 ? (
                     <>🛵 You&apos;re {formatKm(distanceKm)} away — inside 1.5 km, so delivery is <b className="text-leaf">FREE</b>.</>
                   ) : (
-                    <>🛵 You&apos;re {formatKm(distanceKm)} away — delivery is {formatINR(bill.deliveryFee)} (₹16/km beyond 1.5 km).</>
+                    <>🛵 You&apos;re {formatKm(distanceKm)} away — delivery is {formatINR(bill.deliveryFee)} (₹12/km beyond 1.5 km).</>
                   )}
                 </p>
               )}

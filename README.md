@@ -58,8 +58,8 @@ no trailing `/api`), optional `NEXT_PUBLIC_GOOGLE_CLIENT_ID`
 
 - Ordering hours: 11:00–22:00 Asia/Kolkata, enforced on the server
   when an order is created and reflected in the UI.
-- Delivery: **free within 1.5 km of the shop, otherwise ₹16/km**
-  on the total distance (`round(distanceKm × 16)`), measured
+- Delivery: **free within 1.5 km of the shop, otherwise ₹12/km**
+  on the total distance (`round(distanceKm × 12)`), measured
   shop → customer map pin (haversine). Addresses without a pin
   cannot order until one is dropped. Constants: `FREE_RADIUS_KM`
   and `PER_KM_RATE` in `server/src/utils/pricing.js`. The server

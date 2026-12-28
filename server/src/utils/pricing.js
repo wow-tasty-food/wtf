@@ -6,7 +6,7 @@
 import { MAX_DELIVERY_RADIUS_KM } from "./orderLimits.js";
 
 export const FREE_RADIUS_KM = 1.5;
-export const PER_KM_RATE = 16;
+export const PER_KM_RATE = 12;
 
 // Placeholder shop location (Esplanade, Kolkata), used only to seed
 // ShopSettings on first read (or via SHOP_* in server/.env). After that

@@ -295,29 +295,29 @@ try {
     assert.equal(isOpenAt(new Date("2026-12-19T05:29:00Z")), false);
     assert.throws(() => assertOpen(new Date("2026-12-19T20:00:00Z")), /closed/);
   });
-  check("delivery fee: free ≤1.5 km, ₹16/km beyond (3 km → ₹48)", () => {
+  check("delivery fee: free ≤1.5 km, ₹12/km beyond (3 km → ₹36)", () => {
     assert.equal(deliveryFeeForDistance(0), 0);
     assert.equal(deliveryFeeForDistance(1.5), 0);
-    assert.equal(deliveryFeeForDistance(3), 48);
+    assert.equal(deliveryFeeForDistance(3), 36);
     assert.equal(deliveryFeeForDistance(null), null);
     assert.deepEqual(calculateBill(150, 1), {
       distanceKm: 1, deliveryFee: 0, discount: 0, total: 150,
     });
     assert.deepEqual(calculateBill(150, 3), {
-      distanceKm: 3, deliveryFee: 48, discount: 0, total: 198,
+      distanceKm: 3, deliveryFee: 36, discount: 0, total: 186,
     });
     // Discount: nearest-rupee unit price; fee never discounted.
     assert.equal(discountedPrice(50, 20), 40);
     assert.equal(discountedPrice(55, 10), 50); // 49.5 rounds up
     assert.equal(discountedPrice(50, 0), 50);
     assert.deepEqual(calculateBill(150, 3, 30), {
-      distanceKm: 3, deliveryFee: 48, discount: 30, total: 168,
+      distanceKm: 3, deliveryFee: 36, discount: 30, total: 156,
     });
-    // ~1 km north of the shop, and Salt Lake Sector V (~5.69 km → ₹91)
+    // ~1 km north of the shop, and Salt Lake Sector V (~5.69 km → ₹68)
     const shop = getShopLocation();
     assert.ok(Math.abs(haversineKm(shop, { lat: 22.5816, lng: 88.3639 }) - 1) < 0.01);
     assert.equal(
-      deliveryFeeForDistance(haversineKm(shop, { lat: 22.5867, lng: 88.4172 })), 91);
+      deliveryFeeForDistance(haversineKm(shop, { lat: 22.5867, lng: 88.4172 })), 68);
   });
 
   console.log("API smoke (DB stubbed in memory)");
@@ -329,7 +329,7 @@ try {
     assert.equal(config.status, 200);
     assert.equal(config.data.shop.lat, 22.5726);
     assert.equal(config.data.delivery.freeRadiusKm, 1.5);
-    assert.equal(config.data.delivery.perKmRate, 16);
+    assert.equal(config.data.delivery.perKmRate, 12);
     assert.deepEqual(config.data.payment.methods, ["cod"]);
   });
 
@@ -633,11 +633,11 @@ try {
       token,
       body: { ...orderBody, addressId: farAddressId },
     });
-    check("Salt Lake order ~5.69 km: delivery ₹91 (₹16/km), total 241", () => {
+    check("Salt Lake order ~5.69 km: delivery ₹68 (₹12/km), total 218", () => {
       assert.equal(far.status, 201, JSON.stringify(far.data));
       assert.ok(Math.abs(far.data.order.distanceKm - 5.69) < 0.01);
-      assert.equal(far.data.order.deliveryFee, 91);
-      assert.equal(far.data.order.total, 241);
+      assert.equal(far.data.order.deliveryFee, 68);
+      assert.equal(far.data.order.total, 218);
       assert.equal(far.data.order.paymentMethod, "cod");
       assert.equal(far.data.order.paymentStatus, "pay_later");
     });
@@ -860,14 +860,14 @@ try {
   });
 
   if (isOpenAt()) {
-    // Second pending order to reject; far order (₹241) to deliver.
+    // Second pending order to reject; far order (₹218) to deliver.
     const deskCustomer = await freshOrderCustomer("orderdesk@example.com");
     const second = await call("POST", "/orders",
       { token: deskCustomer.token, body: deskCustomer.body });
     assert.equal(second.status, 201,
       `order-desk order rejected: ${JSON.stringify(second.data)}`);
     const secondId = second.data.order._id;
-    const farOrder = orders.find((o) => o.total === 241 && o.status === "pending");
+    const farOrder = orders.find((o) => o.total === 218 && o.status === "pending");
     const newList = await call("GET", "/owner/orders?filter=new", { token: ownerToken });
     check("GET /owner/orders?filter=new contains pending orders", () => {
       assert.equal(newList.status, 200, JSON.stringify(newList.data));
@@ -935,8 +935,8 @@ try {
     check("today summary counts delivered revenue (IST)", () => {
       assert.equal(summary.status, 200, JSON.stringify(summary.data));
       assert.ok(summary.data.summary.ordersToday >= 3);
-      assert.equal(summary.data.summary.revenueToday, 241);
-      assert.equal(summary.data.summary.deliveryFeesToday, 91);
+      assert.equal(summary.data.summary.revenueToday, 218);
+      assert.equal(summary.data.summary.deliveryFeesToday, 68);
       assert.equal(summary.data.summary.completedToday, 1);
     });
     // Manual Closed toggle blocks ordering even in hours.

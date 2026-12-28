@@ -304,7 +304,7 @@ export default function OwnerSettingsPage() {
               <h2 className="font-display text-lg font-bold">📍 Restaurant location pin</h2>
               <p className="mt-0.5 text-sm text-ink/60">
                 Delivery fees are measured from this pin — free within 1.5 km,
-                ₹16 per km beyond that. Move the map so the pin sits on your shop.
+                ₹12 per km beyond that. Move the map so the pin sits on your shop.
               </p>
             </div>
             <ShopPinMap

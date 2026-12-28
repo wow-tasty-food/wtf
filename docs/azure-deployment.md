@@ -174,7 +174,7 @@ returns `{"success":true,...}`, then deploy the client.
 3. Sign up / log in with email OTP; refresh the page — still logged
    in (proves the first-party cookie survives).
 4. Save an address with a map pin; delivery fee preview matches the
-   rule (free ≤ 1.5 km, then ₹16 × total distance).
+   rule (free ≤ 1.5 km, then ₹12 × total distance).
 5. Place a Cash on Delivery order; it appears in the owner **New**
    tab within one polling cycle (~30 s).
 6. Log in as `OWNER_EMAIL`; advance the stepper Pending → Accepted →
