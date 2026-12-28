@@ -379,6 +379,20 @@ try {
     assert.match(verifiedSignup.data.message, /already registered.*sign in/i);
   });
   const victimOtp = lastOtpFor("victim@example.com", "signup");
+  check("OTP email: HTML design + plain-text fallback, code not in subject", () => {
+    const mail = [...capturedMail].reverse().find(
+      (m) => m.to === "victim@example.com" && m.purpose === "signup"
+    );
+    const parsed = JSON.parse(mail.message);
+    assert.equal(parsed.subject, "Your WTF verification code");
+    assert.ok(!parsed.subject.includes(victimOtp));
+    assert.match(parsed.html, /Wow Tasty Food/);
+    assert.match(parsed.html, /expires in/);
+    assert.ok(parsed.html.includes(victimOtp));
+    assert.ok(!/<script/i.test(parsed.html));
+    assert.ok(parsed.text.includes(victimOtp));
+    assert.match(parsed.text, /expires in 10 minutes/);
+  });
   const victimVerify = await call("POST", "/auth/customer/verify-otp", {
     body: { email: "victim@example.com", otp: victimOtp, purpose: "signup" },
   });
